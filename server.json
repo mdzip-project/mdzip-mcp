@@ -3,7 +3,7 @@
   "name": "io.github.mdzip-project/mcp-server",
   "title": "MDZip",
   "description": "Read, search and edit MDZip (.mdz) documents: Markdown plus its images in one file.",
-  "websiteUrl": "https://mdzip.org",
+  "websiteUrl": "https://mdzip.org/mcp",
   "repository": {
     "url": "https://github.com/mdzip-project/mdzip-mcp",
     "source": "github"

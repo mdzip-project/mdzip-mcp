@@ -7,7 +7,7 @@
     "name": "MDZip project",
     "url": "https://mdzip.org"
   },
-  "homepage": "https://mdzip.org/ai.html",
+  "homepage": "https://mdzip.org/mcp",
   "repository": "https://github.com/mdzip-project/mdzip-mcp",
   "license": "Apache-2.0",
   "keywords": ["mdzip", "mdz", "markdown", "documents", "mcp"],
@@ -20,7 +20,7 @@
         "developerName": "MDZip project",
         "category": "Productivity",
         "capabilities": ["Read", "Write"],
-        "websiteURL": "https://mdzip.org",
+        "websiteURL": "https://mdzip.org/mcp",
         "defaultPrompt": [
           "Summarize the .mdz document in this folder.",
           "Find the .mdz files here and list what each one is about."
