@@ -11,15 +11,18 @@ const read = (file) => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8')
 
 // The same plugin folder has Claude's files (.claude-plugin/plugin.json,
 // .mcp.json) and the Agent Plugins ones Codex and ChatGPT read (plugin.json,
-// mcp.json, which adds a transport type).
+// mcp.json, which adds a transport type). Codex and ChatGPT show the server's
+// key as its name, so theirs is MDZip; Claude's stays mdzip, because Claude
+// Code builds tool names (and so people's saved permissions) from it.
 test('both manifests run this version of the package, pinned', () => {
   const { name, version } = read('package.json');
-  for (const file of ['plugin/.mcp.json', 'plugin/mcp.json']) {
-    const server = read(file).mcpServers.mdzip;
+  for (const [file, key] of [['plugin/.mcp.json', 'mdzip'], ['plugin/mcp.json', 'MDZip']]) {
+    const server = read(file).mcpServers[key];
+    assert.ok(server, `${file} names the server ${key}`);
     assert.equal(server.command, 'npx', file);
     assert.deepEqual(server.args, ['-y', `${name}@${version}`], file);
   }
-  assert.equal(read('plugin/mcp.json').mcpServers.mdzip.type, 'stdio');
+  assert.equal(read('plugin/mcp.json').mcpServers.MDZip.type, 'stdio');
   for (const file of ['plugin/.claude-plugin/plugin.json', 'plugin/plugin.json']) {
     assert.equal(read(file).version, version, file);
   }

@@ -38,7 +38,7 @@ claude plugin marketplace add mdzip-project/mdzip-mcp
 claude plugin install mdzip@mdzip-project
 ```
 
-Codex and the ChatGPT desktop app: run `codex plugin marketplace add mdzip-project/mdzip-mcp`, then install MDZip from the app's **Plugins** directory.
+Codex and the ChatGPT desktop app: on the app's **Plugins** page, click **Add** and add a plugin marketplace with `mdzip-project/mdzip-mcp` as the source (leave the Git ref as `main` and the sparse paths empty). Then install MDZip from the **Plugins** directory. Or from a terminal: `codex plugin marketplace add mdzip-project/mdzip-mcp`.
 
 The plugin can't take `--root` or `--read-only`; for those, add the server yourself as above.
 

@@ -11,7 +11,7 @@ The server runs on your computer over stdio. It reads and writes only the `.mdz`
 ## Install
 
 - **Claude Code:** `claude plugin marketplace add mdzip-project/mdzip-mcp`, then `claude plugin install mdzip@mdzip-project`.
-- **Codex and the ChatGPT desktop app:** `codex plugin marketplace add mdzip-project/mdzip-mcp`, then install MDZip from the app's **Plugins** directory (choose the MDZip marketplace in its source picker).
+- **Codex and the ChatGPT desktop app:** on the app's **Plugins** page, click **Add** and add a plugin marketplace with `mdzip-project/mdzip-mcp` as the source (Git ref `main`, no sparse paths), or run `codex plugin marketplace add mdzip-project/mdzip-mcp`. Then install MDZip from the **Plugins** directory (choose the MDZip marketplace in its source picker).
 
 The folder holds both formats: `.claude-plugin/plugin.json` and `.mcp.json` for Claude, `plugin.json` and `mcp.json` (Agent Plugins) for Codex and ChatGPT.
 
