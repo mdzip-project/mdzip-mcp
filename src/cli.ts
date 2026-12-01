@@ -16,7 +16,11 @@ Options:
                    Relative paths in tool calls resolve against the first one.
                    Without --root, any path the user can reach is allowed, and
                    relative paths resolve against the working folder.
+  --roots <folder>...
+                   Several folders at once, up to the next option. For clients
+                   that pass a list of folders as separate arguments.
   --read-only      Offer only the tools that read; nothing can be changed.
+                   Also --read-only=true or --read-only=false.
   --max-file-mb <n>
                    Largest archive, or file copied into one, in MB. Default 100.
                    An archive may unpack to at most 10 times this.
@@ -40,6 +44,28 @@ export function parseArgs(argv: readonly string[]): CliOptions {
     }
     if (arg === '--read-only') {
       readOnly = true;
+      continue;
+    }
+    // Claude Desktop extensions pass a checkbox as the text "true" or "false".
+    if (arg.startsWith('--read-only=')) {
+      const value = arg.slice('--read-only='.length).trim().toLowerCase();
+      if (value !== 'true' && value !== 'false') {
+        throw new CliError('--read-only= needs true or false.');
+      }
+      readOnly = value === 'true';
+      continue;
+    }
+    // Every argument up to the next option is a folder: Claude Desktop
+    // extensions expand a list of folders into separate arguments.
+    if (arg === '--roots') {
+      const start = index + 1;
+      while (index + 1 < argv.length && !argv[index + 1].startsWith('--')) {
+        index += 1;
+        roots.push(argv[index]);
+      }
+      if (index + 1 === start) {
+        throw new CliError('--roots needs at least one folder.');
+      }
       continue;
     }
     if (arg === '--max-file-mb' || arg.startsWith('--max-file-mb=')) {

@@ -150,6 +150,43 @@ test('a file given as --root stops the server at startup', () => {
   assert.match(result.stderr, /not a folder/);
 });
 
+// The Claude Desktop extension passes its folder list as `--roots a b ...`
+// and its checkbox as `--read-only=false`.
+test('--roots takes every folder up to the next option', async () => {
+  const listed = await connect(['--roots', rootA, rootB, '--read-only=false']);
+  try {
+    const instructions = listed.getInstructions() ?? '';
+    assert.match(instructions, /rootA/);
+    assert.match(instructions, /rootB/);
+    const outsideRead = await callOn(listed, 'mdz_list_entries', { archivePath: outsideArchive });
+    assert.equal(outsideRead.payload.error.code, 'PATH_OUTSIDE_ROOTS');
+    const names = (await listed.listTools()).tools.map((tool) => tool.name);
+    assert.ok(names.includes('mdz_write_entry'), '--read-only=false keeps the write tools');
+  } finally {
+    await listed.close();
+  }
+});
+
+test('--read-only=true is the same as --read-only', async () => {
+  const checked = await connect(['--roots', rootA, '--read-only=true']);
+  try {
+    const names = (await checked.listTools()).tools.map((tool) => tool.name);
+    assert.equal(names.length, 7);
+    assert.ok(!names.includes('mdz_write_entry'));
+  } finally {
+    await checked.close();
+  }
+});
+
+test('--roots with no folder and a bad --read-only value stop the server', () => {
+  const empty = spawnSync(process.execPath, [SERVER, '--roots', '--read-only'], { encoding: 'utf8' });
+  assert.equal(empty.status, 2);
+  assert.match(empty.stderr, /--roots needs at least one folder/);
+  const bad = spawnSync(process.execPath, [SERVER, '--read-only=maybe'], { encoding: 'utf8' });
+  assert.equal(bad.status, 2);
+  assert.match(bad.stderr, /needs true or false/);
+});
+
 test('--version and unknown options', () => {
   const version = spawnSync(process.execPath, [SERVER, '--version'], { encoding: 'utf8' });
   assert.equal(version.status, 0);

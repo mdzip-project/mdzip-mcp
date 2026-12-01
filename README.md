@@ -21,6 +21,12 @@ Most clients take this configuration:
 
 To run a build from source instead (`npm install`, then `npm run build`), use `"command": "node"` with `"args": ["<path to>/dist/mdzip-mcp-server.js"]`.
 
+### Claude Desktop extension
+
+Download [`mdzip.mcpb`](https://github.com/mdzip-project/mdzip-mcp/releases/latest/download/mdzip.mcpb) and install it in Claude Desktop: open **Settings**, type "extension" in the settings search box, and use the install button that comes up to choose the file. Claude Desktop runs it with its own Node.js, so you don't need Node installed. When you install it, choose the folders it may use (Documents by default), whether it's read-only, and the size limit. You can change them later in the extension's settings.
+
+Build it from source with `npm run build:mcpb` (writes `dist/mdzip.mcpb`, from [mcpb/manifest.json](mcpb/manifest.json)).
+
 ### Claude Code, Codex and ChatGPT plugin
 
 This repo is also a plugin marketplace for Claude Code, Codex and the ChatGPT desktop app. The `mdzip` plugin ([plugin/](plugin/)) adds the server, pinned to the current release.
@@ -43,6 +49,8 @@ Add `--root <folder>` to restrict the server to files inside that folder. Repeat
 ```json
 "args": ["-y", "@mdzip/mcp-server", "--root", "/Users/me/Documents/notes", "--root", "/Users/me/projects"]
 ```
+
+`--roots <folder>...` does the same for every folder up to the next option (`--roots /Users/me/Documents/notes /Users/me/projects`), for clients that pass a list of folders as separate arguments.
 
 With `--root`:
 - every archive, and every file copied in with `sourcePath`, must be inside one of the folders, or the call fails with `PATH_OUTSIDE_ROOTS`;
@@ -103,7 +111,7 @@ npm run typecheck
 npm test        # builds dist/mdzip-mcp-server.js, then runs the stdio smoke test and the mdzip-mcp-only tests
 ```
 
-A release goes to npm, to GitHub, to the [MCP Registry](https://registry.modelcontextprotocol.io) (from [server.json](server.json), published by a workflow when a GitHub release is published, after the version is on npm) and to the plugins in [plugin/](plugin/), and all of them carry the version: `package.json`, both `version` fields in `server.json`, the plugin manifests' `version` and the pinned package in `plugin/.mcp.json` and `plugin/mcp.json`. `npm test` fails until they agree.
+A release goes to npm, to GitHub, to the [MCP Registry](https://registry.modelcontextprotocol.io) (from [server.json](server.json), published by a workflow when a GitHub release is published, after the version is on npm) , to the plugins in [plugin/](plugin/), and to the Claude Desktop extension (`mdzip.mcpb`, built and attached to the GitHub release by a workflow), and all of them carry the version: `package.json`, both `version` fields in `server.json`, the plugin manifests' `version`, the pinned package in `plugin/.mcp.json` and `plugin/mcp.json`, and `version` in `mcpb/manifest.json`. `npm test` fails until they agree.
 
 ### Code shared with mdzip-vscode
 

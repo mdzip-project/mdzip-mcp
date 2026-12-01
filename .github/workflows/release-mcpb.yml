@@ -1,0 +1,49 @@
+# Builds the Claude Desktop extension and attaches it to the GitHub release as
+# mdzip.mcpb, so https://github.com/mdzip-project/mdzip-mcp/releases/latest/download/mdzip.mcpb
+# always downloads the newest one. Also runs by hand for an existing tag.
+name: Attach Claude Desktop extension
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to attach the extension to (e.g. v0.3.0)
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  mcpb:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Check the tag matches the version
+        run: |
+          VERSION=$(node -p 'require("./package.json").version')
+          if [ "v$VERSION" != "$TAG" ]; then
+            echo "::error::Tag $TAG doesn't match package.json version $VERSION."
+            exit 1
+          fi
+
+      - run: npm test
+
+      - run: npm run build:mcpb
+
+      - name: Attach to the release
+        run: gh release upload "$TAG" dist/mdzip.mcpb --clobber

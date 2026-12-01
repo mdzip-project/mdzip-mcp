@@ -35,10 +35,12 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "npm run build && node tests/mcp-smoke.cjs && node --test tests/atomic-write.test.cjs tests/discovery.test.cjs tests/images.test.cjs tests/limits.test.cjs tests/plugin.test.cjs tests/readonly.test.cjs tests/roots.test.cjs",
-    "prepublishOnly": "npm run typecheck && npm test"
+    "test": "npm run build && node tests/mcp-smoke.cjs && node --test tests/atomic-write.test.cjs tests/discovery.test.cjs tests/images.test.cjs tests/limits.test.cjs tests/mcpb.test.cjs tests/plugin.test.cjs tests/readonly.test.cjs tests/roots.test.cjs",
+    "prepublishOnly": "npm run typecheck && npm test",
+    "build:mcpb": "npm run build && node scripts/build-mcpb.mjs"
   },
   "devDependencies": {
+    "@anthropic-ai/mcpb": "2.1.2",
     "@expo-google-fonts/noto-sans": "0.4.2",
     "@mdzip/core-js": "^2.2.1",
     "@modelcontextprotocol/sdk": "^1.17.4",

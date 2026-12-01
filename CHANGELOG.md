@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Claude Desktop extension: download `mdzip.mcpb` from the release and open it in Claude Desktop. No Node.js needed; choose the folders it may use, read-only and the size limit when you install it.
+- `--roots <folder>...` takes several folders at once, and `--read-only=true` or `--read-only=false` sets read-only from a setting.
+
 ## 0.2.0 (2026-11-30)
 
 - Install it as a plugin in Claude Code, Codex and the ChatGPT desktop app: this repo is a plugin marketplace for all three (see the README).
