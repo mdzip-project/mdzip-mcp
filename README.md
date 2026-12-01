@@ -23,7 +23,7 @@ To run a build from source instead (`npm install`, then `npm run build`), use `"
 
 ### Claude Desktop extension
 
-Download [`mdzip.mcpb`](https://github.com/mdzip-project/mdzip-mcp/releases/latest/download/mdzip.mcpb) and install it in Claude Desktop: open **Settings**, type "extension" in the settings search box, and use the install button that comes up to choose the file. Then click **Configure** on the extension and turn it on; it stays off until you do. Claude Desktop runs it with its own Node.js, so you don't need Node installed. When you install it, choose the folders it may use (Documents by default), whether it's read-only, and the size limit. You can change them later in the extension's settings.
+Download [`mdzip.mcpb`](https://github.com/mdzip-project/mdzip-mcp/releases/latest/download/mdzip.mcpb) and install it in Claude Desktop: open **Settings → Desktop app → Extensions** and drag the file onto the page. Then click **Configure** on the extension and turn it on; it stays off until you do. Claude Desktop runs it with its own Node.js, so you don't need Node installed. When you install it, choose the folders it may use (Documents by default), whether it's read-only, and the size limit. You can change them later in the extension's settings.
 
 Build it from source with `npm run build:mcpb` (writes `dist/mdzip.mcpb`, from [mcpb/manifest.json](mcpb/manifest.json)).
 
