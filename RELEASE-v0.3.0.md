@@ -3,7 +3,7 @@ The MDZip MCP server now installs in Claude Desktop as an extension, with no Nod
 **Claude Desktop extension**
 
 - Download [`mdzip.mcpb`](https://github.com/mdzip-project/mdzip-mcp/releases/latest/download/mdzip.mcpb) below.
-- In Claude Desktop, open **Settings**, type "extension" in the settings search box, and use the install button to choose the file.
+- In Claude Desktop, open **Settings → Desktop app → Extensions** and drag the file onto the page.
 - Then click **Configure** on the extension and turn it on; it stays off until you do. There you choose the folders Claude may use (Documents by default), whether it's read-only, and the largest file size.
 - Claude Desktop runs it with its own Node.js, so you don't need Node installed.
 
