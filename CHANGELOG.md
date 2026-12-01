@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-11-30)
 
 - Install it as a plugin in Claude Code, Codex and the ChatGPT desktop app: this repo is a plugin marketplace for all three (see the README).
 - Listed in the MCP Registry as `io.github.mdzip-project/mcp-server`.
