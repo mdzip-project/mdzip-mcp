@@ -21,6 +21,21 @@ Most clients take this configuration:
 
 To run a build from source instead (`npm install`, then `npm run build`), use `"command": "node"` with `"args": ["<path to>/dist/mdzip-mcp-server.js"]`.
 
+### Claude Code, Codex and ChatGPT plugin
+
+This repo is also a plugin marketplace for Claude Code, Codex and the ChatGPT desktop app. The `mdzip` plugin ([plugin/](plugin/)) adds the server, pinned to the current release.
+
+Claude Code:
+
+```sh
+claude plugin marketplace add mdzip-project/mdzip-mcp
+claude plugin install mdzip@mdzip-project
+```
+
+Codex and the ChatGPT desktop app: run `codex plugin marketplace add mdzip-project/mdzip-mcp`, then install MDZip from the app's **Plugins** directory.
+
+The plugin can't take `--root` or `--read-only`; for those, add the server yourself as above.
+
 ### Limit it to folders
 
 Add `--root <folder>` to restrict the server to files inside that folder. Repeat it for more folders:
@@ -87,6 +102,8 @@ npm install
 npm run typecheck
 npm test        # builds dist/mdzip-mcp-server.js, then runs the stdio smoke test and the mdzip-mcp-only tests
 ```
+
+A release goes to npm, to GitHub, to the [MCP Registry](https://registry.modelcontextprotocol.io) (from [server.json](server.json), published by a workflow when a GitHub release is published, after the version is on npm) and to the plugins in [plugin/](plugin/), and all of them carry the version: `package.json`, both `version` fields in `server.json`, the plugin manifests' `version` and the pinned package in `plugin/.mcp.json` and `plugin/mcp.json`. `npm test` fails until they agree.
 
 ### Code shared with mdzip-vscode
 

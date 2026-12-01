@@ -2,6 +2,7 @@
   "name": "@mdzip/mcp-server",
   "version": "0.1.0",
   "description": "Standalone MCP server that lets AI tools read, search and edit MDZip (.mdz) documents.",
+  "mcpName": "io.github.mdzip-project/mcp-server",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -34,7 +35,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "npm run build && node tests/mcp-smoke.cjs && node --test tests/atomic-write.test.cjs tests/discovery.test.cjs tests/images.test.cjs tests/limits.test.cjs tests/readonly.test.cjs tests/roots.test.cjs",
+    "test": "npm run build && node tests/mcp-smoke.cjs && node --test tests/atomic-write.test.cjs tests/discovery.test.cjs tests/images.test.cjs tests/limits.test.cjs tests/plugin.test.cjs tests/readonly.test.cjs tests/roots.test.cjs",
     "prepublishOnly": "npm run typecheck && npm test"
   },
   "devDependencies": {

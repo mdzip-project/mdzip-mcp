@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "mdzip": {
+      "command": "npx",
+      "args": ["-y", "@mdzip/mcp-server@0.1.0"]
+    }
+  }
+}

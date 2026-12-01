@@ -1,0 +1,17 @@
+{
+  "name": "mdzip-project",
+  "owner": {
+    "name": "MDZip project",
+    "url": "https://mdzip.org"
+  },
+  "metadata": {
+    "description": "MDZip's plugins for Claude: read, search and edit .mdz documents."
+  },
+  "plugins": [
+    {
+      "name": "mdzip",
+      "source": "./plugin",
+      "description": "Read, search and edit MDZip (.mdz) documents with the MDZip MCP server."
+    }
+  ]
+}

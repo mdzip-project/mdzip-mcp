@@ -1,0 +1,30 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.mdzip-project/mcp-server",
+  "title": "MDZip",
+  "description": "Read, search and edit MDZip (.mdz) documents: Markdown plus its images in one file.",
+  "websiteUrl": "https://mdzip.org",
+  "repository": {
+    "url": "https://github.com/mdzip-project/mdzip-mcp",
+    "source": "github"
+  },
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/mdzip-project/mdzip-mcp/main/plugin/assets/logo.png",
+      "mimeType": "image/png",
+      "sizes": ["256x256"]
+    }
+  ],
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@mdzip/mcp-server",
+      "version": "0.1.0",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

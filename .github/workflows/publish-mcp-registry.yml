@@ -1,0 +1,66 @@
+# Lists the server in the MCP Registry (registry.modelcontextprotocol.io).
+# Publish the npm package first: the registry checks that the published
+# version's package.json has the same mcpName as server.json. Then publish a
+# GitHub release, or run this by hand.
+name: Publish to MCP Registry
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # signs in to the registry as the mdzip-project org
+
+env:
+  MCP_PUBLISHER_VERSION: v1.8.21
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check server.json against package.json and npm
+        run: |
+          node -e '
+            const pkg = require("./package.json");
+            const server = require("./server.json");
+            const bad = [];
+            if (server.name !== pkg.mcpName) bad.push(`name ${server.name} != mcpName ${pkg.mcpName}`);
+            if (server.version !== pkg.version) bad.push(`version ${server.version} != ${pkg.version}`);
+            for (const p of server.packages) if (p.version !== pkg.version) bad.push(`package version ${p.version} != ${pkg.version}`);
+            if (bad.length) { console.error(bad.join("\n")); process.exit(1); }
+          '
+          VERSION=$(node -p 'require("./package.json").version')
+          NAME=$(node -p 'require("./package.json").name')
+          WANT=$(node -p 'require("./package.json").mcpName')
+          GOT=$(npm view "$NAME@$VERSION" mcpName)
+          if [ "$GOT" != "$WANT" ]; then
+            echo "::error::$NAME@$VERSION on npm has mcpName '$GOT', expected '$WANT'. Publish it to npm first."
+            exit 1
+          fi
+
+      - uses: sigstore/cosign-installer@v3
+
+      - name: Download and verify mcp-publisher
+        run: |
+          base="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          curl -fsSLO "$base/$archive"
+          curl -fsSLO "$base/$archive.sigstore.json"
+          cosign verify-blob "$archive" \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com"
+          tar xzf "$archive" mcp-publisher
+
+      - name: Publish
+        run: |
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish

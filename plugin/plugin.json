@@ -1,0 +1,33 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "mdzip",
+  "version": "0.1.0",
+  "description": "Read, search and edit MDZip (.mdz) documents: Markdown plus its images in one file. Runs the MDZip MCP server locally.",
+  "author": {
+    "name": "MDZip project",
+    "url": "https://mdzip.org"
+  },
+  "homepage": "https://mdzip.org/ai.html",
+  "repository": "https://github.com/mdzip-project/mdzip-mcp",
+  "license": "Apache-2.0",
+  "keywords": ["mdzip", "mdz", "markdown", "documents", "mcp"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "MDZip",
+        "shortDescription": "Read, search and edit .mdz documents",
+        "longDescription": "MDZip (.mdz) keeps a Markdown document and its images in one file. This plugin runs the MDZip MCP server on your computer, so you can list, read, search and edit .mdz files: their text, pictures and other files.",
+        "developerName": "MDZip project",
+        "category": "Productivity",
+        "capabilities": ["Read", "Write"],
+        "websiteURL": "https://mdzip.org",
+        "defaultPrompt": [
+          "Summarize the .mdz document in this folder.",
+          "Find the .mdz files here and list what each one is about."
+        ],
+        "logo": "./assets/logo.png",
+        "composerIcon": "./assets/logo.png"
+      }
+    }
+  }
+}

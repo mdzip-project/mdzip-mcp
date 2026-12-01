@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Install it as a plugin in Claude Code, Codex and the ChatGPT desktop app: this repo is a plugin marketplace for all three (see the README).
+- Listed in the MCP Registry as `io.github.mdzip-project/mcp-server`.
+
 - SVG images are returned as their source text plus a PNG rendering, so AI clients can read and see them. Before, they came back as an `image/svg+xml` image the model couldn't view (Claude Desktop saved it to a file instead). Affects `mdz_read_image` and `mdz_review_document`.
 - AVIF and ICO images are returned as a note with their size instead of an image block the model can't view.
 - The SVG renderer (resvg, compiled to WebAssembly) and the Noto Sans font are bundled into the server: still one package with no dependencies, now about 5 MB.
