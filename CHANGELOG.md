@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-11-30)
 
-- Claude Desktop extension: download `mdzip.mcpb` from the release and open it in Claude Desktop. No Node.js needed; choose the folders it may use, read-only and the size limit when you install it.
+- Claude Desktop extension: download `mdzip.mcpb` from the release and install it in Claude Desktop (Settings, search for "extension"). No Node.js needed; choose the folders it may use, read-only and the size limit when you install it.
 - `--roots <folder>...` takes several folders at once, and `--read-only=true` or `--read-only=false` sets read-only from a setting.
 
 ## 0.2.0 (2026-11-30)

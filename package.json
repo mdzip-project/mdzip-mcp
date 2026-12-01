@@ -1,6 +1,6 @@
 {
   "name": "@mdzip/mcp-server",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Standalone MCP server that lets AI tools read, search and edit MDZip (.mdz) documents.",
   "mcpName": "io.github.mdzip-project/mcp-server",
   "license": "Apache-2.0",
