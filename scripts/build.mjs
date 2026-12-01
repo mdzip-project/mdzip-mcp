@@ -13,7 +13,8 @@ const result = await build({
   platform: 'node',
   target: 'node20',
   minify: true,
-  loader: { '.md': 'text' },
+  // .wasm (the resvg SVG renderer) and .ttf (its font) are inlined as bytes.
+  loader: { '.md': 'text', '.wasm': 'binary', '.ttf': 'binary' },
   banner: { js: '#!/usr/bin/env node' },
   metafile: true,
   logLevel: 'info',
@@ -28,14 +29,24 @@ for (const input of Object.keys(result.metafile.inputs)) {
   }
 }
 
+// Packages that ship no license file: their license, kept in third_party/ (see the NOTICE there).
+const VENDORED_LICENSES = {
+  '@resvg/resvg-wasm': ['third_party/resvg-wasm/NOTICE.md', 'third_party/resvg-wasm/LICENSE'],
+};
+
 const sections = [...packageDirs].sort().map((dir) => {
   const pkg = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8'));
-  const licenseFile = readdirSync(dir).find((name) => /^(licen[cs]e|copying)(\.|$)/i.test(name));
-  if (!licenseFile) {
+  // Every license file, e.g. @expo-google-fonts has LICENSE (its code) and LICENSE_FONT (the font).
+  const licenseFiles = VENDORED_LICENSES[pkg.name] ??
+    readdirSync(dir)
+      .filter((name) => /^(licen[cs]e|copying)([._-]|$)/i.test(name))
+      .sort()
+      .map((name) => path.join(dir, name));
+  if (licenseFiles.length === 0) {
     throw new Error(`${pkg.name} has no license file; check its license before bundling it.`);
   }
-  const text = readFileSync(path.join(dir, licenseFile), 'utf8').trim();
-  return `## ${pkg.name} ${pkg.version}\n\nLicense: ${pkg.license ?? 'see below'}\n\n\`\`\`text\n${text}\n\`\`\``;
+  const texts = licenseFiles.map((file) => `\`\`\`text\n${readFileSync(file, 'utf8').trim()}\n\`\`\``);
+  return `## ${pkg.name} ${pkg.version}\n\nLicense: ${pkg.license ?? 'see below'}\n\n${texts.join('\n\n')}`;
 });
 
 writeFileSync(

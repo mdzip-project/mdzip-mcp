@@ -34,12 +34,14 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "npm run build && node tests/mcp-smoke.cjs && node --test tests/atomic-write.test.cjs tests/discovery.test.cjs tests/limits.test.cjs tests/readonly.test.cjs tests/roots.test.cjs",
+    "test": "npm run build && node tests/mcp-smoke.cjs && node --test tests/atomic-write.test.cjs tests/discovery.test.cjs tests/images.test.cjs tests/limits.test.cjs tests/readonly.test.cjs tests/roots.test.cjs",
     "prepublishOnly": "npm run typecheck && npm test"
   },
   "devDependencies": {
+    "@expo-google-fonts/noto-sans": "0.4.2",
     "@mdzip/core-js": "^2.2.1",
     "@modelcontextprotocol/sdk": "^1.17.4",
+    "@resvg/resvg-wasm": "2.6.2",
     "@types/node": "^20.19.39",
     "esbuild": "^0.28.0",
     "fflate": "^0.8.3",

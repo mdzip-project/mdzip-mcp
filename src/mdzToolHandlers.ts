@@ -5,6 +5,7 @@ import { MdzArchiveCore, MdzPackagerCore, MDZ_IMAGE_MIME_TYPES, samePath, type M
 import agentsGuideText from '../media/templates/embedded-agent-guide.md';
 // [mdzip-mcp] Archives are written atomically (temp file + rename); mdzip-vscode uses fs.writeFile.
 import { writeFileAtomic } from './atomicWrite';
+import { imageEntryContent } from './imageContent'; // [mdzip-mcp]
 
 /**
  * Shared business logic behind every mdz_ and upsert_canonical_document tool. This module is
@@ -342,7 +343,8 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: 'mdz_read_image',
     description:
-      'Read an image entry from an .mdz archive and return it directly as image content (no extraction required). Advanced inspection tool.',
+      // [mdzip-mcp] Description says how SVG, AVIF and ICO come back.
+      'Read an image entry from an .mdz archive and return it directly as image content (no extraction required). PNG, JPEG, GIF and WebP come back as the image; SVG as its source text plus a PNG rendering; AVIF and ICO as a size note only. Advanced inspection tool.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -452,12 +454,9 @@ export async function handleToolCall(name: string, args: ToolArgs): Promise<Tool
         },
       ];
 
+      // [mdzip-mcp] SVG comes back as source + PNG, AVIF/ICO as a note (see imageContent.ts).
       for (const image of referencedImages) {
-        content.push({
-          type: 'image',
-          data: Buffer.from(image.bytes).toString('base64'),
-          mimeType: image.mimeType,
-        });
+        content.push(...(await imageEntryContent(image.path, image.mimeType, image.bytes)));
       }
 
       return { content };
@@ -859,7 +858,6 @@ export async function handleToolCall(name: string, args: ToolArgs): Promise<Tool
       }
 
       const bytes = await archive.readBytes(normalizedEntryPath);
-      const base64 = Buffer.from(bytes).toString('base64');
 
       return {
         content: [
@@ -867,11 +865,8 @@ export async function handleToolCall(name: string, args: ToolArgs): Promise<Tool
             type: 'text',
             text: `Loaded ${normalizedEntryPath} (${mimeType}, ${bytes.byteLength} bytes, entryHash ${hashBytes(bytes)}).`,
           },
-          {
-            type: 'image',
-            data: base64,
-            mimeType,
-          },
+          // [mdzip-mcp] SVG comes back as source + PNG, AVIF/ICO as a note (see imageContent.ts).
+          ...(await imageEntryContent(normalizedEntryPath, mimeType, bytes)),
         ],
       };
     }

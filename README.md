@@ -70,6 +70,14 @@ Other options: `--help`, `--version`.
 
 Write tools check a hash from your last read and refuse to overwrite changes made elsewhere. Archives are written to a temporary file beside them and then swapped in, so a crash or full disk mid-write leaves the old archive whole. Writing through a link updates the file it points to, and on macOS and Linux the archive keeps its permissions. Each tool is marked read or write (`readOnlyHint`, `destructiveHint`), so clients can ask before writes.
 
+### Images
+
+`mdz_read_image` and `mdz_review_document` return PNG, JPEG, GIF and WebP images as they are. Most AI clients can't show other image formats, so:
+- **SVG** comes back as its source text (exact labels, colours and sizes) plus a PNG rendering (layout, overlaps, clipping). The PNG is 800 to 1568 px on its longest side, on a white background. Text is drawn in the bundled Noto Sans font, whatever font the SVG names. Rendering can't read files or the network, so an SVG's links to outside images are left out. Source over 64 KB is cut off in the text; `mdz_read_text` returns all of it.
+- **AVIF and ICO** come back as a note with their size, and no image.
+
+The renderer is [resvg](https://github.com/RazrFalcon/resvg) compiled to WebAssembly and bundled into the server, so it works the same on every platform and installs nothing extra.
+
 `mdz_find_archives` skips hidden folders and `node_modules`, doesn't follow links, searches 6 levels deep by default, and returns at most 100 archives by default. Without `--root` it needs a `folder`.
 
 ## Development
@@ -82,7 +90,7 @@ npm test        # builds dist/mdzip-mcp-server.js, then runs the stdio smoke tes
 
 ### Code shared with mdzip-vscode
 
-`src/mdzToolHandlers.ts`, `src/mdzMcpServer.ts`, `tests/mcp-smoke.cjs` and `media/templates/embedded-agent-guide.md` are **copies** of the same files in mdzip-vscode, taken from commit `a9081c4` (files last changed in `da62294`). Until a later refactor makes the extension use this package, a fix to the tools has to be made in both repos. Lines that differ on purpose are marked `[mdzip-mcp]`. Code that exists only here sits in its own files (`src/cli.ts`, `src/roots.ts`, `src/discovery.ts`, `src/limits.ts`, `src/atomicWrite.ts`, `src/serverTools.ts` and `tests/*.test.cjs`), and `mdzToolHandlers.ts` stays as close to the original as possible: `serverTools.ts` adds `mdz_find_archives`, `--root`, `--read-only` and the size limits around the copied handlers. The one change inside them: the four `fs.writeFile` calls that save an archive call `writeFileAtomic` instead. To check for drift:
+`src/mdzToolHandlers.ts`, `src/mdzMcpServer.ts`, `tests/mcp-smoke.cjs` and `media/templates/embedded-agent-guide.md` are **copies** of the same files in mdzip-vscode, taken from commit `a9081c4` (files last changed in `da62294`). Until a later refactor makes the extension use this package, a fix to the tools has to be made in both repos. Lines that differ on purpose are marked `[mdzip-mcp]`. Code that exists only here sits in its own files (`src/cli.ts`, `src/roots.ts`, `src/discovery.ts`, `src/limits.ts`, `src/atomicWrite.ts`, `src/imageContent.ts`, `src/serverTools.ts` and `tests/*.test.cjs`), and `mdzToolHandlers.ts` stays as close to the original as possible: `serverTools.ts` adds `mdz_find_archives`, `--root`, `--read-only` and the size limits around the copied handlers. The changes inside them: the four `fs.writeFile` calls that save an archive call `writeFileAtomic` instead, and `mdz_read_image` and `mdz_review_document` build their image blocks with `imageEntryContent` (SVG as source + PNG). mdzip-vscode still sends SVG, AVIF and ICO as image blocks the model can't view. To check for drift:
 
 ```sh
 git -C ../mdzip-vscode diff a9081c4 origin/main -- src/mdzToolHandlers.ts src/mdzMcpServer.ts tests/mcp-smoke.cjs media/templates/embedded-agent-guide.md
