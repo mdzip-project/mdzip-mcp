@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Install it as a Gemini CLI extension: `gemini extensions install https://github.com/mdzip-project/mdzip-mcp` (see the README).
-- Install it as an Antigravity plugin: `agy plugin install https://github.com/mdzip-project/mdzip-mcp/tree/main/plugin` (see the README).
+- Install it as an Antigravity plugin: `agy plugin install https://github.com/mdzip-project/mdzip-mcp/tree/main/antigravity` (see the README).
 
 ## 0.3.0 (2026-11-30)
 

@@ -23,17 +23,9 @@ test('both manifests run this version of the package, pinned', () => {
     assert.deepEqual(server.args, ['-y', `${name}@${version}`], file);
   }
   assert.equal(read('plugin/mcp.json').mcpServers.MDZip.type, 'stdio');
-  for (const file of ['plugin/.claude-plugin/plugin.json', 'plugin/plugin.json', 'plugin/.antigravity-plugin/plugin.json']) {
+  for (const file of ['plugin/.claude-plugin/plugin.json', 'plugin/plugin.json']) {
     assert.equal(read(file).version, version, file);
   }
-});
-
-// Antigravity reads .antigravity-plugin/plugin.json ahead of the shared
-// plugin.json, whose Agent Plugins schema has no room for a logo.
-test('the Antigravity manifest names the plugin and its logo', () => {
-  const antigravity = read('plugin/.antigravity-plugin/plugin.json');
-  assert.equal(antigravity.name, read('plugin/plugin.json').name);
-  assert.ok(fs.existsSync(path.join(root, 'plugin', antigravity.logo)), 'the logo is in the plugin');
 });
 
 test('both marketplaces list the plugin under its own name', () => {
@@ -52,16 +44,28 @@ test('both marketplaces list the plugin under its own name', () => {
   assert.ok(fs.existsSync(path.join(root, 'plugin', portable.extensions['com.openai'].interface.logo)));
 });
 
-// Antigravity reads the same plugin folder, through its own manifest
-// (.antigravity-plugin/plugin.json), and takes its MCP servers from
-// mcp_config.json. It names the server MDZip, as Codex's mcp.json does, so the
-// tools keep the names Antigravity gave them before it had its own manifest.
+// Antigravity's plugin has its own folder (antigravity/). In plugin/, its
+// strict validation warns about the Claude and Codex files it never loads.
+// Its manifest (plugin.json, no Agent Plugins $schema, so it loads as a native
+// plugin) has the logo the Agent Plugins schema has no room for, and it takes
+// its MCP servers from mcp_config.json. The server is named MDZip, as in
+// Codex's mcp.json, so its tools keep the names they had when Antigravity read
+// plugin/ (mdzip_MDZip/<tool>).
 test('the Antigravity plugin runs this version of the package, pinned', () => {
   const { name, version } = read('package.json');
-  const server = read('plugin/mcp_config.json').mcpServers.MDZip;
-  assert.ok(server, 'plugin/mcp_config.json names the server MDZip');
+  const manifest = read('antigravity/plugin.json');
+  assert.equal(manifest.name, read('plugin/plugin.json').name);
+  assert.equal(manifest.version, version);
+  assert.equal(manifest.$schema, undefined, 'a native Antigravity manifest');
+  assert.ok(fs.existsSync(path.join(root, 'antigravity', manifest.logo)), 'the logo is in the plugin');
+  const server = read('antigravity/mcp_config.json').mcpServers.MDZip;
+  assert.ok(server, 'antigravity/mcp_config.json names the server MDZip');
   assert.equal(server.command, 'npx');
   assert.deepEqual(server.args, ['-y', `${name}@${version}`]);
+  // Files Antigravity never loads make its strict validation fail.
+  for (const file of ['.mcp.json', 'mcp.json', '.claude-plugin', '.antigravity-plugin']) {
+    assert.ok(!fs.existsSync(path.join(root, 'antigravity', file)), `antigravity/ has no ${file}`);
+  }
 });
 
 // Gemini CLI installs the whole repo as an extension and reads

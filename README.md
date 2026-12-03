@@ -58,10 +58,10 @@ Like the plugin, the extension can't take `--root` or `--read-only`. For those, 
 
 ### Antigravity
 
-The `mdzip` plugin ([plugin/](plugin/)) also works in Antigravity: the app, the `agy` CLI and the IDE. It adds the server, pinned to the current release:
+Antigravity (the app, the `agy` CLI and the IDE) has its own `mdzip` plugin ([antigravity/](antigravity/)). It adds the server, pinned to the current release:
 
 ```sh
-agy plugin install https://github.com/mdzip-project/mdzip-mcp/tree/main/plugin
+agy plugin install https://github.com/mdzip-project/mdzip-mcp/tree/main/antigravity
 ```
 
 To add the server yourself instead (for `--root` or `--read-only`), run `agy mcp add MDZip npx -y @mdzip/mcp-server`, or add the configuration at the top of this section to `~/.gemini/config/mcp_config.json` (or `.agents/mcp_config.json` in a project). If you used the Gemini CLI extension, `agy plugin import gemini` brings it over.
