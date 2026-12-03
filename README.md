@@ -1,5 +1,7 @@
 # MDZip MCP Server
 
+[![MDZip MCP server on Glama](https://glama.ai/mcp/servers/mdzip-project/mdzip-mcp/badges/score.svg)](https://glama.ai/mcp/servers/mdzip-project/mdzip-mcp)
+
 A standalone [MCP](https://modelcontextprotocol.io/) server that lets AI tools read, search and edit MDZip (`.mdz`) documents: Markdown plus its images in one file. It runs locally over stdio and needs only Node.js 20 or later. You don't need VS Code, Obsidian or MDZip Studio.
 
 It offers the same tools as the MCP server bundled with the [MDZip VS Code extension](https://github.com/mdzip-project/mdzip-vscode), plus a tool to find archives, folder limits, a read-only mode and size limits.
