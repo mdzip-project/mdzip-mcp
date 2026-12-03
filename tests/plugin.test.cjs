@@ -23,9 +23,17 @@ test('both manifests run this version of the package, pinned', () => {
     assert.deepEqual(server.args, ['-y', `${name}@${version}`], file);
   }
   assert.equal(read('plugin/mcp.json').mcpServers.MDZip.type, 'stdio');
-  for (const file of ['plugin/.claude-plugin/plugin.json', 'plugin/plugin.json']) {
+  for (const file of ['plugin/.claude-plugin/plugin.json', 'plugin/plugin.json', 'plugin/.antigravity-plugin/plugin.json']) {
     assert.equal(read(file).version, version, file);
   }
+});
+
+// Antigravity reads .antigravity-plugin/plugin.json ahead of the shared
+// plugin.json, whose Agent Plugins schema has no room for a logo.
+test('the Antigravity manifest names the plugin and its logo', () => {
+  const antigravity = read('plugin/.antigravity-plugin/plugin.json');
+  assert.equal(antigravity.name, read('plugin/plugin.json').name);
+  assert.ok(fs.existsSync(path.join(root, 'plugin', antigravity.logo)), 'the logo is in the plugin');
 });
 
 test('both marketplaces list the plugin under its own name', () => {
@@ -44,9 +52,10 @@ test('both marketplaces list the plugin under its own name', () => {
   assert.ok(fs.existsSync(path.join(root, 'plugin', portable.extensions['com.openai'].interface.logo)));
 });
 
-// Antigravity reads the same plugin folder (plugin.json) but takes its MCP
-// servers from mcp_config.json, or from mcp.json when its Agent Plugins flag
-// is on. Both name the server MDZip, so its tools keep one name either way.
+// Antigravity reads the same plugin folder, through its own manifest
+// (.antigravity-plugin/plugin.json), and takes its MCP servers from
+// mcp_config.json. It names the server MDZip, as Codex's mcp.json does, so the
+// tools keep the names Antigravity gave them before it had its own manifest.
 test('the Antigravity plugin runs this version of the package, pinned', () => {
   const { name, version } = read('package.json');
   const server = read('plugin/mcp_config.json').mcpServers.MDZip;
