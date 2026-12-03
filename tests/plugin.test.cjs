@@ -44,6 +44,32 @@ test('both marketplaces list the plugin under its own name', () => {
   assert.ok(fs.existsSync(path.join(root, 'plugin', portable.extensions['com.openai'].interface.logo)));
 });
 
+// Antigravity reads the same plugin folder (plugin.json) but takes its MCP
+// servers from mcp_config.json, or from mcp.json when its Agent Plugins flag
+// is on. Both name the server MDZip, so its tools keep one name either way.
+test('the Antigravity plugin runs this version of the package, pinned', () => {
+  const { name, version } = read('package.json');
+  const server = read('plugin/mcp_config.json').mcpServers.MDZip;
+  assert.ok(server, 'plugin/mcp_config.json names the server MDZip');
+  assert.equal(server.command, 'npx');
+  assert.deepEqual(server.args, ['-y', `${name}@${version}`]);
+});
+
+// Gemini CLI installs the whole repo as an extension and reads
+// gemini-extension.json from its root (it can't install from a subfolder).
+// Its name is the folder Gemini CLI installs into, so it stays mdzip.
+test('the Gemini CLI extension runs this version of the package, pinned', () => {
+  const { name, version } = read('package.json');
+  const extension = read('gemini-extension.json');
+  assert.equal(extension.name, read('plugin/plugin.json').name);
+  assert.equal(extension.version, version);
+  assert.ok(extension.description);
+  const server = extension.mcpServers.mdzip;
+  assert.ok(server, 'gemini-extension.json names the server mdzip');
+  assert.equal(server.command, 'npx');
+  assert.deepEqual(server.args, ['-y', `${name}@${version}`]);
+});
+
 // server.json is the MCP Registry listing. The registry checks that the npm
 // package names the same server in package.json's mcpName.
 test('the MCP Registry listing matches package.json', () => {

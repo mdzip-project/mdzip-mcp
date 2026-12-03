@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Install it as a Gemini CLI extension: `gemini extensions install https://github.com/mdzip-project/mdzip-mcp` (see the README).
+- Install it as an Antigravity plugin: `agy plugin install https://github.com/mdzip-project/mdzip-mcp/tree/main/plugin` (see the README).
+
 ## 0.3.0 (2026-11-30)
 
 - Claude Desktop extension: download `mdzip.mcpb` from the release and install it in Claude Desktop (Settings → Desktop app → Extensions, drag the file onto the page). No Node.js needed; choose the folders it may use, read-only and the size limit when you install it.

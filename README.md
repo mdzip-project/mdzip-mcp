@@ -44,6 +44,28 @@ Codex and the ChatGPT desktop app: on the app's **Plugins** page, click **Add** 
 
 The plugin can't take `--root` or `--read-only`; for those, add the server yourself as above.
 
+### Gemini CLI extension
+
+This repo is also a Gemini CLI extension. It adds the server, pinned to the current release:
+
+```sh
+gemini extensions install https://github.com/mdzip-project/mdzip-mcp
+```
+
+Restart Gemini CLI afterwards. To get a new release, run `gemini extensions update mdzip`.
+
+Like the plugin, the extension can't take `--root` or `--read-only`. For those, add the server to `~/.gemini/settings.json` yourself, using the configuration at the top of this section.
+
+### Antigravity
+
+The `mdzip` plugin ([plugin/](plugin/)) also works in Antigravity: the app, the `agy` CLI and the IDE. It adds the server, pinned to the current release:
+
+```sh
+agy plugin install https://github.com/mdzip-project/mdzip-mcp/tree/main/plugin
+```
+
+To add the server yourself instead (for `--root` or `--read-only`), run `agy mcp add MDZip npx -y @mdzip/mcp-server`, or add the configuration at the top of this section to `~/.gemini/config/mcp_config.json` (or `.agents/mcp_config.json` in a project). If you used the Gemini CLI extension, `agy plugin import gemini` brings it over.
+
 ### Limit it to folders
 
 Add `--root <folder>` to restrict the server to files inside that folder. Repeat it for more folders:
