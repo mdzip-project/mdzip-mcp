@@ -1,0 +1,14 @@
+{
+  "name": "mdzip-preview",
+  "version": "0.1.0",
+  "description": "View MDZip (.mdz) documents beside the chat in the Claude desktop app: rendered in its browser pane, or as text in a pane.",
+  "author": {
+    "name": "MDZip project",
+    "url": "https://mdzip.org"
+  },
+  "homepage": "https://mdzip.org",
+  "repository": "https://github.com/mdzip-project/mdzip-mcp",
+  "license": "Apache-2.0",
+  "keywords": ["mdzip", "mdz", "markdown", "viewer", "pane"],
+  "types": "./types/index.d.ts"
+}

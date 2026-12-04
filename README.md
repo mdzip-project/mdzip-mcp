@@ -44,6 +44,14 @@ Codex and the ChatGPT desktop app: on the app's **Plugins** page, click **Add** 
 
 The plugin can't take `--root` or `--read-only`; for those, add the server yourself as above.
 
+The Claude Code marketplace also has `mdzip-preview` ([preview/](preview/)), a mod that shows `.mdz` documents beside the chat in the Claude desktop app, rendered in its browser pane. It doesn't use the server; install it on its own or alongside:
+
+```sh
+claude plugin install mdzip-preview@mdzip-project
+```
+
+Then type `/mdz <file>` to open an `.mdz` file in the browser pane, or `/mdz <folder>` to pick one from a folder. See [preview/README.md](preview/README.md).
+
 ### Gemini CLI extension
 
 This repo is also a Gemini CLI extension. It adds the server, pinned to the current release:

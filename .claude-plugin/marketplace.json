@@ -5,13 +5,18 @@
     "url": "https://mdzip.org"
   },
   "metadata": {
-    "description": "MDZip's plugins for Claude: read, search and edit .mdz documents."
+    "description": "MDZip's plugins for Claude: read, search, edit and view .mdz documents."
   },
   "plugins": [
     {
       "name": "mdzip",
       "source": "./plugin",
       "description": "Read, search and edit MDZip (.mdz) documents with the MDZip MCP server."
+    },
+    {
+      "name": "mdzip-preview",
+      "source": "./preview",
+      "description": "View MDZip (.mdz) documents beside the chat in the Claude desktop app."
     }
   ]
 }

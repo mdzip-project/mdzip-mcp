@@ -4,6 +4,7 @@
 
 - Install it as a Gemini CLI extension: `gemini extensions install https://github.com/mdzip-project/mdzip-mcp` (see the README).
 - Install it as an Antigravity plugin: `agy plugin install https://github.com/mdzip-project/mdzip-mcp/tree/main/antigravity` (see the README).
+- New in the Claude Code marketplace: `mdzip-preview` 0.1.0, a mod that shows `.mdz` documents in a pane in the Claude desktop app, or as a full HTML page in its browser pane (`claude plugin install mdzip-preview@mdzip-project`; see [preview/README.md](preview/README.md)).
 
 ## 0.3.0 (2026-11-30)
 

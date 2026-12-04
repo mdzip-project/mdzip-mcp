@@ -33,7 +33,12 @@ test('both marketplaces list the plugin under its own name', () => {
   const portable = read('plugin/plugin.json');
   assert.equal(portable.name, claude.name);
   const claudeMarket = read('.claude-plugin/marketplace.json');
-  assert.deepEqual(claudeMarket.plugins.map((entry) => [entry.name, entry.source]), [[claude.name, './plugin']]);
+  // Claude's marketplace also lists the preview mod (preview/), which only
+  // Claude Code runs, so Codex's marketplace doesn't.
+  assert.deepEqual(claudeMarket.plugins.map((entry) => [entry.name, entry.source]), [
+    [claude.name, './plugin'],
+    [read('preview/.claude-plugin/plugin.json').name, './preview'],
+  ]);
   const codexMarket = read('.agents/plugins/marketplace.json');
   assert.equal(codexMarket.name, claudeMarket.name);
   assert.deepEqual(codexMarket.plugins.map((entry) => [entry.name, entry.source]), [[claude.name, { source: 'local', path: './plugin' }]]);
