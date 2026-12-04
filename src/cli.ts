@@ -22,7 +22,7 @@ Options:
   --read-only      Offer only the tools that read; nothing can be changed.
                    Also --read-only=true or --read-only=false.
   --max-file-mb <n>
-                   Largest archive, or file copied into one, in MB. Default 100.
+                   Largest archive, or file copied into one, in MB. Default 1024.
                    An archive may unpack to at most 10 times this.
   -h, --help       Show this help.
   -v, --version    Show the version.

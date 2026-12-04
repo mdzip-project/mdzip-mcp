@@ -9,7 +9,10 @@ import type { ToolArgs } from './mdzToolHandlers';
 // module, so LimitError is plain and serverTools.ts turns it into a tool error.
 
 const MB = 1024 * 1024;
-export const DEFAULT_MAX_FILE_MB = 100;
+// 1 GB: was 100 MB, which refused real documents (books.mdz, 146 MB) that the server
+// handles easily: list, search and read in under a second each at about 270 MB of memory,
+// roughly twice the file's size.
+export const DEFAULT_MAX_FILE_MB = 1024;
 /** The total uncompressed size of an archive may be this many times the file limit. */
 const UNCOMPRESSED_FACTOR = 10;
 

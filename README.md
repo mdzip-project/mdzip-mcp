@@ -99,9 +99,11 @@ Add `--read-only` to offer only the tools that read. The four write tools aren't
 ### Size limits
 
 The server loads whole archives into memory, so it refuses, with `TOO_LARGE`:
-- an archive larger than 100 MB, or one that unpacks to more than 10 times that (1 GB);
-- a file copied in with `sourcePath`, or content passed inline, larger than 100 MB;
-- a write whose resulting archive would be larger than 100 MB (the archive is left as it was).
+- an archive larger than 1 GB, or one that unpacks to more than 10 times that (10 GB);
+- a file copied in with `sourcePath`, or content passed inline, larger than 1 GB;
+- a write whose resulting archive would be larger than 1 GB (the archive is left as it was).
+
+It needs about twice an archive's size in memory: a 146 MB archive peaks at about 270 MB.
 
 Change the limit with `--max-file-mb <n>`; the unpacked limit stays 10 times it.
 

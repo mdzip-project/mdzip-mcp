@@ -127,3 +127,10 @@ test('--max-file-mb must be a number above 0', () => {
     assert.match(result.stderr, /--max-file-mb needs a number above 0/);
   }
 });
+
+test('the default limit is 1 GB, in the server and in the Claude Desktop extension', async () => {
+  const help = spawnSync(process.execPath, [SERVER, '--help'], { encoding: 'utf8' });
+  assert.match(help.stdout + help.stderr, /Default 1024\./);
+  const manifest = JSON.parse(await fs.readFile(path.join(__dirname, '..', 'mcpb', 'manifest.json'), 'utf8'));
+  assert.equal(manifest.user_config.max_file_mb.default, 1024);
+});
