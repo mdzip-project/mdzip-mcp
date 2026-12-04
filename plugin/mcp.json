@@ -4,7 +4,7 @@
     "MDZip": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@mdzip/mcp-server@0.3.0"]
+      "args": ["-y", "@mdzip/mcp-server@0.3.1"]
     }
   }
 }

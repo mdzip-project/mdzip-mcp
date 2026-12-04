@@ -1,11 +1,11 @@
 {
   "name": "mdzip",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Read, search and edit MDZip (.mdz) documents: Markdown plus its images in one file. Runs the MDZip MCP server locally.",
   "mcpServers": {
     "mdzip": {
       "command": "npx",
-      "args": ["-y", "@mdzip/mcp-server@0.3.0"]
+      "args": ["-y", "@mdzip/mcp-server@0.3.1"]
     }
   }
 }

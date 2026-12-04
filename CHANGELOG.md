@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1 (2026-12-03)
 
 - The default size limit is now 1 GB (was 100 MB), in the server and in the Claude Desktop extension's settings. 100 MB refused real documents the server handles easily: a 146 MB archive lists, searches and reads in under a second per call at about 270 MB of memory. Change it with `--max-file-mb <n>` as before; archives may still unpack to 10 times the limit.
 - Install it as a Gemini CLI extension: `gemini extensions install https://github.com/mdzip-project/mdzip-mcp` (see the README).
