@@ -4,7 +4,7 @@
 
 A standalone [MCP](https://modelcontextprotocol.io/) server that lets AI tools read, search and edit MDZip (`.mdz`) documents: Markdown plus its images in one file. It runs locally over stdio and needs only Node.js 20 or later. You don't need VS Code, Obsidian or MDZip Studio.
 
-It offers the same tools as the MCP server bundled with the [MDZip VS Code extension](https://github.com/mdzip-project/mdzip-vscode), plus a tool to find archives, folder limits, a read-only mode and size limits.
+It offers the same tools as the MCP server bundled with the [MDZip VS Code extension](https://github.com/mdzip-project/mdzip-vscode), plus tools to find archives, search a whole folder of them, edit part of a file, change several files at once, update an archive's details and validate it, and folder limits, a read-only mode and size limits.
 
 ## Set up a client
 
@@ -94,13 +94,13 @@ Without `--root`, the server can use any file the user running it can reach, and
 
 ### Read-only
 
-Add `--read-only` to offer only the tools that read. The four write tools aren't listed, and a call to one fails with `READ_ONLY` without changing anything.
+Add `--read-only` to offer only the tools that read. The six write tools aren't listed, and a call to one fails with `READ_ONLY` without changing anything.
 
 ### Size limits
 
 The server loads whole archives into memory, so it refuses, with `TOO_LARGE`:
 - an archive larger than 1 GB, or one that unpacks to more than 10 times that (10 GB);
-- a file copied in with `sourcePath`, or content passed inline, larger than 1 GB;
+- a file copied in with `sourcePath` or a `contentBlock` file link, or content passed inline, larger than 1 GB;
 - a write whose resulting archive would be larger than 1 GB (the archive is left as it was).
 
 It needs about twice an archive's size in memory: a 146 MB archive peaks at about 270 MB.
@@ -116,16 +116,32 @@ Other options: `--help`, `--version`.
 | `mdz_find_archives` | Find `.mdz` files in a folder and its subfolders (all `--root` folders by default) |
 | `mdz_review_document` | Best first call: the main Markdown document, its images, and a content hash for safe writes |
 | `mdz_list_entries` | Every file in the archive, optionally with hashes |
-| `mdz_search_text` | Search text files in the archive (plain text or regex) |
+| `mdz_search_text` | Search the text in one archive, or in every archive in a folder (plain text or regex) |
 | `mdz_read_text` | Read one text file |
 | `mdz_read_image` | Read one image |
 | `mdz_read_markdown_embedded_images` | Markdown with its images inlined as data URLs |
+| `mdz_validate` | Check an archive without changing it: format errors, broken links and images, unused images |
 | `upsert_canonical_document` | Replace the main document; refused if it changed since it was read |
-| `mdz_create_archive` | Create a new, validated `.mdz` from files |
-| `mdz_write_entry` | Add or replace any file in an archive |
+| `mdz_create_archive` | Create a new, validated `.mdz` from files; the result says how to open it |
+| `mdz_write_entry` | Add or replace any file in an archive, or apply several writes, edits and removals in one go |
+| `mdz_edit_text` | Replace an exact piece of text in a text file, without sending the whole file |
+| `mdz_update_manifest` | Change an archive's title, mode, main document or other details |
 | `mdz_remove_entry` | Remove a file from an archive |
 
 Write tools check a hash from your last read and refuse to overwrite changes made elsewhere. Archives are written to a temporary file beside them and then swapped in, so a crash or full disk mid-write leaves the old archive whole. Writing through a link updates the file it points to, and on macOS and Linux the archive keeps its permissions. Each tool is marked read or write (`readOnlyHint`, `destructiveHint`), so clients can ask before writes.
+
+### Writing and editing
+
+- **Content forms.** `mdz_write_entry` and `mdz_create_archive` take a file's content as one of `content` (UTF-8 text), `sourcePath` (a file on disk), `contentBase64` (a data: URL works too), `contentBlock` or `contentBytes`. `contentBlock` is a content block exactly as another MCP tool returned it, so an image from another server can be saved without decoding it or writing a temp file: an `image` or `audio` block, an embedded `resource` with `blob` or `text`, a `text` block, or a `resource_link` with a `file:` URI (checked against `--root` like `sourcePath`; other URIs are refused, since the server doesn't fetch). `contentBytes` is a list of byte values.
+- **Batches.** `mdz_write_entry` without `entryPath` takes `writes`, `edits` and `removals` lists and applies them in one archive rewrite, all or nothing: each item is guarded by its own `expectedEntryHash`, and if any is refused nothing is written. Several edits to one file apply in order.
+- **Edits.** `mdz_edit_text` replaces `oldText` with `newText` in one text file. `oldText` must match exactly once (the error says how many times it was found), or every time with `replaceAll`. `oldText` written with LF also matches a CRLF file, and `newText` takes the file's line endings; as with every write, Markdown files are saved with LF. `manifest.json` and binary files can't be edited.
+- **Manifest.** `mdz_update_manifest` changes title, mode, entryPoint, description, author, language, license, version, keywords or cover, keeps every other field (including ones it doesn't know), and refuses an `entryPoint` that isn't a Markdown file in the archive. `null` removes an optional field. It's guarded by `manifest.json`'s `entryHash`.
+- **Validation.** `mdz_validate` and every write report format errors and warnings, images (`unresolvedReferences`) and links (`unresolvedLinks`, resolved as in spec §9.3) that point at nothing in the archive, and images nothing uses (`orphanedAssetPaths`).
+- **Opening the file.** `mdz_create_archive` returns `viewer`: opening instructions that recommend [MDZip Studio](https://mdzip.org/studio), with other apps that open `.mdz` files, as JSON and as a plain-text block. It's fixed text, so creating an archive needs no network.
+
+### Searching a folder
+
+`mdz_search_text` with `folder` instead of `archivePath` (or with neither, to search every `--root` folder) searches every `.mdz` in a folder tree in one call, finding archives as `mdz_find_archives` does. Each match gives its `archivePath`. `maxResultsPerArchive` (default 20) stops one archive filling `maxResults` (default 100), and `maxArchives` (default 500) caps the archives searched; `stoppedEarly` says when a limit cut the search short, and `cappedArchives` lists archives that may have more matches. A damaged archive, or one over the size limit, is skipped and listed in `skippedArchives` without failing the search. There's deliberately no find-and-replace across a folder: search, show the matches, then edit each archive with `mdz_edit_text`, so every change is seen and hash-guarded.
 
 ### Images
 
@@ -149,7 +165,9 @@ A release goes to npm, to GitHub, to the [MCP Registry](https://registry.modelco
 
 ### Code shared with mdzip-vscode
 
-`src/mdzToolHandlers.ts`, `src/mdzMcpServer.ts`, `tests/mcp-smoke.cjs` and `media/templates/embedded-agent-guide.md` are **copies** of the same files in mdzip-vscode, taken from commit `a9081c4` (files last changed in `da62294`). Until a later refactor makes the extension use this package, a fix to the tools has to be made in both repos. Lines that differ on purpose are marked `[mdzip-mcp]`. Code that exists only here sits in its own files (`src/cli.ts`, `src/roots.ts`, `src/discovery.ts`, `src/limits.ts`, `src/atomicWrite.ts`, `src/imageContent.ts`, `src/serverTools.ts` and `tests/*.test.cjs`), and `mdzToolHandlers.ts` stays as close to the original as possible: `serverTools.ts` adds `mdz_find_archives`, `--root`, `--read-only` and the size limits around the copied handlers. The changes inside them: the four `fs.writeFile` calls that save an archive call `writeFileAtomic` instead, and `mdz_read_image` and `mdz_review_document` build their image blocks with `imageEntryContent` (SVG as source + PNG). mdzip-vscode still sends SVG, AVIF and ICO as image blocks the model can't view. To check for drift:
+mdzip-vscode 1.8.0 is to depend on this package and drop its copies, so new tools go only here: `mdz_edit_text`, `mdz_update_manifest`, `mdz_validate`, batch writes, content blocks, folder search and the viewer guidance exist only in mdzip-mcp, and aren't to be copied back.
+
+`src/mdzToolHandlers.ts`, `src/mdzMcpServer.ts`, `tests/mcp-smoke.cjs` and `media/templates/embedded-agent-guide.md` are **copies** of the same files in mdzip-vscode, taken from commit `a9081c4` (files last changed in `da62294`). Until a later refactor makes the extension use this package, a fix to the tools has to be made in both repos. Lines that differ on purpose are marked `[mdzip-mcp]`. Code that exists only here sits in its own files (`src/cli.ts`, `src/roots.ts`, `src/discovery.ts`, `src/folderSearch.ts`, `src/limits.ts`, `src/atomicWrite.ts`, `src/imageContent.ts`, `src/serverTools.ts` and `tests/*.test.cjs`), and `mdzToolHandlers.ts` stays as close to the original as possible: `serverTools.ts` adds `mdz_find_archives`, `--root`, `--read-only` and the size limits around the copied handlers. The changes inside them: the four `fs.writeFile` calls that save an archive call `writeFileAtomic` instead, and `mdz_read_image` and `mdz_review_document` build their image blocks with `imageEntryContent` (SVG as source + PNG). mdzip-vscode still sends SVG, AVIF and ICO as image blocks the model can't view. To check for drift:
 
 ```sh
 git -C ../mdzip-vscode diff a9081c4 origin/main -- src/mdzToolHandlers.ts src/mdzMcpServer.ts tests/mcp-smoke.cjs media/templates/embedded-agent-guide.md

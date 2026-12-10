@@ -4,7 +4,7 @@
   "display_name": "MDZip",
   "version": "0.3.1",
   "description": "Read, search and edit MDZip (.mdz) documents: Markdown plus its images in one file.",
-  "long_description": "Lets Claude work with MDZip (`.mdz`) documents on your computer. An `.mdz` is a Markdown document with its images and other files in one zip, so a whole document travels as a single file.\n\nClaude can:\n\n- read a document and the pictures it uses in one step, including SVG diagrams (as source and as a rendered picture)\n- search it and read any file inside it\n- edit the document, add or replace pictures and other files, and create new `.mdz` files\n- find the `.mdz` files in your folders\n\nIt only works inside the folders you choose, and you can make it read-only. A change is refused if the file changed since Claude last read it, and a failed save leaves the file as it was.\n\nEverything runs on your computer. The extension sends nothing over the network and collects no data.",
+  "long_description": "Lets Claude work with MDZip (`.mdz`) documents on your computer. An `.mdz` is a Markdown document with its images and other files in one zip, so a whole document travels as a single file.\n\nClaude can:\n\n- read a document and the pictures it uses in one step, including SVG diagrams (as source and as a rendered picture)\n- search it and read any file inside it, or search every `.mdz` in a folder at once\n- edit the document, change a sentence without rewriting the whole file, add or replace pictures and other files, change its title and other details, and create new `.mdz` files\n- check a document for broken links and pictures before you share it\n- find the `.mdz` files in your folders\n\nIt only works inside the folders you choose, and you can make it read-only. A change is refused if the file changed since Claude last read it, and a failed save leaves the file as it was.\n\nEverything runs on your computer. The extension sends nothing over the network and collects no data.",
   "author": {
     "name": "MDZip project",
     "url": "https://mdzip.org"
@@ -34,14 +34,17 @@
   },
   "tools": [
     { "name": "mdz_review_document", "description": "Read the main document, the pictures it uses, and a hash for safe edits" },
-    { "name": "mdz_search_text", "description": "Search the text files in an archive" },
+    { "name": "mdz_search_text", "description": "Search the text in one archive, or in every archive in a folder" },
+    { "name": "mdz_validate", "description": "Check an archive for format problems and broken links, without changing it" },
     { "name": "mdz_read_text", "description": "Read one text file from an archive" },
     { "name": "mdz_read_image", "description": "Read one picture from an archive" },
     { "name": "mdz_list_entries", "description": "List every file in an archive" },
     { "name": "mdz_read_markdown_embedded_images", "description": "Read the document with its pictures inlined" },
     { "name": "mdz_find_archives", "description": "Find .mdz files in a folder and its subfolders" },
     { "name": "upsert_canonical_document", "description": "Replace the main document, refused if it changed since it was read" },
-    { "name": "mdz_write_entry", "description": "Add or replace a file in an archive" },
+    { "name": "mdz_write_entry", "description": "Add or replace a file in an archive, or change several in one go" },
+    { "name": "mdz_edit_text", "description": "Replace an exact piece of text in a file, without sending the whole file" },
+    { "name": "mdz_update_manifest", "description": "Change an archive's title, main document or other details" },
     { "name": "mdz_remove_entry", "description": "Remove a file from an archive" },
     { "name": "mdz_create_archive", "description": "Create a new .mdz from files" }
   ],

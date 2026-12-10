@@ -1,14 +1,16 @@
 import { promises as fs } from 'fs';
 import * as path from 'path';
+import { fileURLToPath, pathToFileURL } from 'url';
 import { MdzToolError, type ToolArgs } from './mdzToolHandlers';
 
 /**
  * Folder limits (--root). mdzip-mcp only: the copied tool handlers know nothing about
  * roots, so the server checks every disk path in a call before passing it on.
  *
- * Disk paths in tool arguments: archivePath (every tool), sourcePath (mdz_write_entry)
- * and files[].sourcePath (mdz_create_archive). entryPath and files[].path are paths
- * inside an archive, not on disk.
+ * Disk paths in tool arguments: archivePath (every tool), sourcePath (mdz_write_entry, its
+ * writes[] and mdz_create_archive's files[]), and the file: URI of a contentBlock resource_link
+ * in the same places. folder (mdz_find_archives, mdz_search_text) is checked where it's used.
+ * entryPath and files[].path are paths inside an archive, not on disk.
  *
  * With no roots, calls pass through unchanged: any path, relative to the working folder.
  */
@@ -43,28 +45,47 @@ export async function applyRoots(args: ToolArgs, roots: readonly string[]): Prom
   if (!roots.length || !args) {
     return args;
   }
-  const next: Record<string, unknown> = { ...args };
+  const next: Record<string, unknown> = await checkContentPaths({ ...args }, '', roots);
   if (typeof next.archivePath === 'string' && next.archivePath.trim()) {
     next.archivePath = await checkPath(next.archivePath, 'archivePath', roots);
   }
-  if (typeof next.sourcePath === 'string' && next.sourcePath.trim()) {
-    next.sourcePath = await checkPath(next.sourcePath, 'sourcePath', roots);
-  }
-  if (Array.isArray(next.files)) {
-    next.files = await Promise.all(
-      next.files.map(async (item, index) => {
-        if (!item || typeof item !== 'object') {
-          return item;
-        }
-        const record = item as Record<string, unknown>;
-        if (typeof record.sourcePath !== 'string' || !record.sourcePath.trim()) {
-          return item;
-        }
-        return { ...record, sourcePath: await checkPath(record.sourcePath, `files[${index}].sourcePath`, roots) };
-      })
-    );
+  for (const list of ['files', 'writes']) {
+    const items = next[list];
+    if (Array.isArray(items)) {
+      next[list] = await Promise.all(
+        items.map((item, index) =>
+          item && typeof item === 'object' ? checkContentPaths({ ...(item as Record<string, unknown>) }, `${list}[${index}].`, roots) : item
+        )
+      );
+    }
   }
   return next;
+}
+
+/** Checks a content record's disk paths: sourcePath, and a contentBlock resource_link's file: URI. */
+async function checkContentPaths(record: Record<string, unknown>, prefix: string, roots: readonly string[]): Promise<Record<string, unknown>> {
+  if (typeof record.sourcePath === 'string' && record.sourcePath.trim()) {
+    record.sourcePath = await checkPath(record.sourcePath, `${prefix}sourcePath`, roots);
+  }
+  const block = record.contentBlock;
+  if (block && typeof block === 'object') {
+    const link = block as Record<string, unknown>;
+    if (link.type === 'resource_link' && typeof link.uri === 'string' && /^file:/i.test(link.uri)) {
+      let filePath: string;
+      try {
+        filePath = fileURLToPath(link.uri);
+      } catch {
+        throw new MdzToolError({
+          code: 'INVALID_FILE_URI',
+          message: `${prefix}contentBlock.uri ${link.uri} is not a file: URI this server can read.`,
+          nextAction: 'Pass a file: URI of a local file, or use sourcePath.',
+        });
+      }
+      const checked = await checkPath(filePath, `${prefix}contentBlock.uri`, roots);
+      record.contentBlock = { ...link, uri: pathToFileURL(checked).href };
+    }
+  }
+  return record;
 }
 
 /** For the MCP initialize result, so agents know the limits before they hit them. */

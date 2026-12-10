@@ -171,7 +171,7 @@ test('--read-only=true is the same as --read-only', async () => {
   const checked = await connect(['--roots', rootA, '--read-only=true']);
   try {
     const names = (await checked.listTools()).tools.map((tool) => tool.name);
-    assert.equal(names.length, 7);
+    assert.equal(names.length, 8);
     assert.ok(!names.includes('mdz_write_entry'));
   } finally {
     await checked.close();

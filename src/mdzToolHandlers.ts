@@ -1,6 +1,7 @@
 import { promises as fs } from 'fs';
 import * as path from 'path';
 import { createHash } from 'crypto';
+import { fileURLToPath } from 'url';
 import { MdzArchiveCore, MdzPackagerCore, MDZ_IMAGE_MIME_TYPES, samePath, type MdzPackInputFile } from '@mdzip/core-js';
 import agentsGuideText from '../media/templates/embedded-agent-guide.md';
 // [mdzip-mcp] Archives are written atomically (temp file + rename); mdzip-vscode uses fs.writeFile.
@@ -25,7 +26,7 @@ export type ToolResult = {
 };
 
 type SchemaProperty = {
-  type: string;
+  type: string | string[];
   description?: string;
   enum?: string[];
   items?: SchemaProperty;
@@ -50,7 +51,7 @@ type ToolErrorPayload = {
   candidatePaths?: string[];
 };
 
-type SearchMatch = {
+export type SearchMatch = {
   path: string;
   lineNumber: number;
   columnNumber: number;
@@ -84,7 +85,86 @@ export class MdzToolError extends Error {
 }
 
 const CREATE_ARCHIVE_DESCRIPTION =
-  'Create a new .mdz file: use this to start an MDZip document from scratch. Don\'t build an .mdz yourself with zip tools or a script (Python, PowerShell, zip); a hand-made archive can miss the manifest and other format rules, and nothing checks it. Pass every file in files (the Markdown documents plus any images, diagrams, stylesheets or data), with title, mode and entryPoint for the manifest. The archive is built in memory, validated, and written once; nothing is written if validation finds errors. Fails with ARCHIVE_EXISTS if archivePath is taken, unless overwrite is true. Adds the standard AGENTS.md unless includeAgentsGuide is false. Returns the entry point, each file\'s entryHash (pass it to mdz_write_entry or mdz_remove_entry to change that file later) and validation results, including images nothing references and references that don\'t resolve.';
+  'Create a new .mdz file: use this to start an MDZip document from scratch. Don\'t build an .mdz yourself with zip tools or a script (Python, PowerShell, zip); a hand-made archive can miss the manifest and other format rules, and nothing checks it. Pass every file in files (the Markdown documents plus any images, diagrams, stylesheets or data), with title, mode and entryPoint for the manifest. The archive is built in memory, validated, and written once; nothing is written if validation finds errors. Fails with ARCHIVE_EXISTS if archivePath is taken, unless overwrite is true. Adds the standard AGENTS.md unless includeAgentsGuide is false. Returns the entry point, each file\'s entryHash (pass it to mdz_write_entry or mdz_remove_entry to change that file later) and validation results, including images nothing references and references that don\'t resolve. Also returns viewer: how to open the file and which free apps can. When you hand the file to a user who may not know MDZip, pass on its openingInstructions (with the MDZip Studio link) once; don\'t repeat them for every file in the same conversation.';
+
+/**
+ * [mdzip-mcp] Viewer guidance returned by mdz_create_archive (#1): a user handed an .mdz
+ * may not know what opens it. Static text, so creating an archive needs no network.
+ */
+const STUDIO_URL = 'https://mdzip.org/studio';
+const VIEWER_INFO = {
+  format: 'MDZip (.mdz): Markdown documents and their images, diagrams and other files in one ZIP-based file.',
+  recommendedViewer: {
+    name: 'MDZip Studio',
+    url: STUDIO_URL,
+    price: 'free',
+    platforms: ['Windows', 'macOS', 'Linux'],
+    capabilities: [
+      'view the document with its images and Mermaid diagrams',
+      'edit it (source, preview or split view)',
+      'print it, or save it as PDF from the print dialog',
+      'copy it as HTML, Markdown or formatted text',
+      'validate the archive and edit its title and other details',
+    ],
+  },
+  otherViewers: [
+    { name: 'MDZip for VS Code', url: 'https://mdzip.org/vscode' },
+    { name: 'Other apps and plugins that open .mdz files', url: 'https://mdzip.org/tools' },
+  ],
+  withoutAnApp: 'An .mdz is a ZIP file: renaming it to .zip and unzipping it gives plain Markdown files and images.',
+};
+
+function openingInstructions(archivePath: string): string {
+  const name = path.basename(archivePath);
+  return (
+    `To open ${name}, use MDZip Studio, a free app for Windows, macOS and Linux: download it from ${STUDIO_URL} and open the file in it. ` +
+    'Studio shows the document with its images, and can edit it, print it or save it as PDF, and copy it as HTML, Markdown or formatted text. ' +
+    `Studio isn't the only option: MDZip for VS Code and other apps also open .mdz files (https://mdzip.org/tools). ` +
+    `${VIEWER_INFO.withoutAnApp}`
+  );
+}
+
+/** Content properties shared by mdz_write_entry, its writes list and mdz_create_archive's files. */
+const CONTENT_PROPERTIES: Record<string, SchemaProperty> = {
+  content: {
+    type: 'string',
+    description: 'The file as UTF-8 text (Markdown, SVG, .drawio, CSS, JSON, CSV, ...). Markdown line endings are normalized to LF.',
+  },
+  sourcePath: {
+    type: 'string',
+    description: 'Absolute or workspace-relative path of a file on disk to copy in, for example an image you generated.',
+  },
+  contentBase64: {
+    type: 'string',
+    description: 'The file as base64, for binary content passed inline. A data: URL (data:image/png;base64,...) works too.',
+  },
+  contentBlock: {
+    type: 'object',
+    description:
+      'Binary or text content exactly as another MCP tool returned it, passed through unchanged, with no encoding step or temp file: an image or audio block ({"type": "image", "data": ..., "mimeType": ...}), an embedded resource ({"type": "resource", "resource": {"uri": ..., "blob" or "text": ...}}), a text block, or a resource_link with a file: URI (read from disk, inside the folders this server may use).',
+  },
+  contentBytes: {
+    type: 'array',
+    description: 'The file as a list of byte values (integers 0-255), for small binary content from code or another tool.',
+    items: { type: 'integer' },
+  },
+};
+const CONTENT_FORMS = 'content (UTF-8 text), sourcePath (a file on disk), contentBase64, contentBlock (another tool\'s image, resource or file link, passed through as is) or contentBytes';
+
+const EDIT_PROPERTIES: Record<string, SchemaProperty> = {
+  oldText: {
+    type: 'string',
+    description: 'The exact text to replace, copied from the file with enough surrounding text to be unique. LF line endings also match a file saved with CRLF.',
+  },
+  newText: {
+    type: 'string',
+    description: 'The text to put in its place. Empty deletes oldText.',
+  },
+  replaceAll: {
+    type: 'boolean',
+    description: 'Replace every occurrence of oldText instead of requiring exactly one. Defaults to false.',
+  },
+};
 
 export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
@@ -149,7 +229,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
         files: {
           type: 'array',
           description:
-            'Every file to put in the archive: at least one Markdown document, plus any images, diagrams (.svg, .drawio), stylesheets or data files. Give each file\'s content as exactly one of content, sourcePath or contentBase64. Don\'t include manifest.json; set title, mode and entryPoint instead.',
+            `Every file to put in the archive: at least one Markdown document, plus any images, diagrams (.svg, .drawio), stylesheets or data files. Give each file\'s content as exactly one of ${CONTENT_FORMS}. Don\'t include manifest.json; set title, mode and entryPoint instead.`,
           items: {
             type: 'object',
             properties: {
@@ -157,18 +237,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
                 type: 'string',
                 description: 'Archive-relative path, for example index.md, chapters/02-setup.md or images/chart.png. Case-sensitive.',
               },
-              content: {
-                type: 'string',
-                description: 'The file as UTF-8 text (Markdown, SVG, .drawio, CSS, JSON, CSV, ...). Markdown line endings are normalized to LF.',
-              },
-              sourcePath: {
-                type: 'string',
-                description: 'Absolute or workspace-relative path of a file on disk to copy in, for example an image you generated.',
-              },
-              contentBase64: {
-                type: 'string',
-                description: 'The file as base64, for binary content passed inline.',
-              },
+              ...CONTENT_PROPERTIES,
             },
             required: ['path'],
           },
@@ -216,7 +285,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: 'mdz_write_entry',
     description:
-      'Add or replace any file inside an .mdz archive: another Markdown document, an image, a diagram (.svg, .drawio), a stylesheet, a data file, an AGENTS.md. Give the content as exactly one of content (UTF-8 text), sourcePath (a file on disk, for images or diagrams you just generated) or contentBase64 (other binary). Every other file in the archive is kept byte-for-byte. Replacing an existing file requires expectedEntryHash (from mdz_read_text, mdz_read_image or mdz_list_entries with includeHashes) and fails with CONTENT_CONFLICT if the file changed since; omit it to add a new file, which fails with ENTRY_EXISTS if the path is taken. manifest.json can\'t be written here. For the main document, upsert_canonical_document also works. Returns the changed paths, the new entry hash and post-write validation, including images that nothing references and references that don\'t resolve.',
+      `Add or replace any file inside an .mdz archive: another Markdown document, an image, a diagram (.svg, .drawio), a stylesheet, a data file, an AGENTS.md. Give the content as exactly one of ${CONTENT_FORMS}; to save an image another tool returned, pass its block as contentBlock instead of decoding it or saving a temp file. Every other file in the archive is kept byte-for-byte. Replacing an existing file requires expectedEntryHash (from mdz_read_text, mdz_read_image or mdz_list_entries with includeHashes) and fails with CONTENT_CONFLICT if the file changed since; omit it to add a new file, which fails with ENTRY_EXISTS if the path is taken. To change several files at once, leave out entryPath and pass writes, edits and removals: they are applied in one archive rewrite, all or nothing, each guarded by its own expectedEntryHash. To change a few lines of a text file, use mdz_edit_text (or edits here) instead of sending the whole file. manifest.json can\'t be written here; use mdz_update_manifest. Returns the changed paths, the new entry hash and post-write validation, including images that nothing references and references that don\'t resolve.`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -226,26 +295,126 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
         },
         entryPath: {
           type: 'string',
-          description: 'Archive-relative path of the file to add or replace, for example images/chart.png or chapters/02-setup.md. Case-sensitive.',
+          description: 'Archive-relative path of the file to add or replace, for example images/chart.png or chapters/02-setup.md. Case-sensitive. Leave it out when you pass writes, edits or removals.',
         },
-        content: {
-          type: 'string',
-          description: 'The file as UTF-8 text (Markdown, SVG, .drawio, CSS, JSON, CSV, ...). Markdown line endings are normalized to LF.',
-        },
-        sourcePath: {
-          type: 'string',
-          description: 'Absolute or workspace-relative path of a file on disk to copy into the archive, for example an image you generated.',
-        },
-        contentBase64: {
-          type: 'string',
-          description: 'The file as base64, for binary content passed inline.',
-        },
+        ...CONTENT_PROPERTIES,
         expectedEntryHash: {
           type: 'string',
           description: 'Required to replace an existing file: its entryHash from your last read. Omit when adding a new file.',
         },
+        writes: {
+          type: 'array',
+          description: `Batch: files to add or replace, each {entryPath, expectedEntryHash (to replace), and one of ${CONTENT_FORMS}}.`,
+          items: {
+            type: 'object',
+            properties: {
+              entryPath: { type: 'string', description: 'Archive-relative path. Case-sensitive.' },
+              ...CONTENT_PROPERTIES,
+              expectedEntryHash: { type: 'string', description: 'Required to replace an existing file; omit to add one.' },
+            },
+            required: ['entryPath'],
+          },
+        },
+        edits: {
+          type: 'array',
+          description:
+            'Batch: exact-text edits to text files, each {entryPath, oldText, newText, replaceAll, expectedEntryHash}, as in mdz_edit_text. Several edits to one file apply in order; give each the hash of the file as you read it.',
+          items: {
+            type: 'object',
+            properties: {
+              entryPath: { type: 'string', description: 'Archive-relative path of a UTF-8 text file. Case-sensitive.' },
+              ...EDIT_PROPERTIES,
+              expectedEntryHash: { type: 'string', description: 'The file\'s entryHash from your last read.' },
+            },
+            required: ['entryPath', 'oldText', 'newText', 'expectedEntryHash'],
+          },
+        },
+        removals: {
+          type: 'array',
+          description: 'Batch: files to remove, each {entryPath, expectedEntryHash}. The entry point can\'t be removed.',
+          items: {
+            type: 'object',
+            properties: {
+              entryPath: { type: 'string', description: 'Archive-relative path. Case-sensitive.' },
+              expectedEntryHash: { type: 'string', description: 'The file\'s entryHash from your last read.' },
+            },
+            required: ['entryPath', 'expectedEntryHash'],
+          },
+        },
       },
-      required: ['archivePath', 'entryPath'],
+      required: ['archivePath'],
+    },
+  },
+  {
+    name: 'mdz_edit_text',
+    description:
+      'Change part of a text file inside an .mdz archive (Markdown, SVG, .drawio, CSS, JSON, ...) by replacing an exact piece of text, without sending the whole file. Prefer it for small changes; use mdz_write_entry to rewrite a whole file. oldText must appear exactly once, or the edit fails and says how many times it was found; set replaceAll to replace every occurrence. Line endings are matched sensibly: oldText written with LF also matches a file saved with CRLF, and newText takes the file\'s line endings (Markdown files are saved with LF, as on every write). Requires expectedEntryHash (from mdz_read_text or mdz_list_entries with includeHashes) and fails with CONTENT_CONFLICT if the file changed since. Every other file in the archive is kept byte-for-byte. manifest.json (use mdz_update_manifest) and binary files can\'t be edited. Returns the number of replacements, the new entryHash and post-write validation, including references that no longer resolve.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        archivePath: {
+          type: 'string',
+          description: 'Absolute or workspace-relative path to the .mdz file.',
+        },
+        entryPath: {
+          type: 'string',
+          description: 'Archive-relative path of the text file to edit, for example index.md. Case-sensitive.',
+        },
+        ...EDIT_PROPERTIES,
+        expectedEntryHash: {
+          type: 'string',
+          description: 'The file\'s entryHash from your last read.',
+        },
+      },
+      required: ['archivePath', 'entryPath', 'oldText', 'newText', 'expectedEntryHash'],
+    },
+  },
+  {
+    name: 'mdz_update_manifest',
+    description:
+      'Change an existing archive\'s details in manifest.json: title, mode, entryPoint (the main document), description, author, language, license, version, keywords or cover. Only the fields you pass change; every other field, including ones this server doesn\'t know, is kept, and the modified time is updated. Pass null to remove an optional field. entryPoint must name a Markdown file in the archive. Requires expectedEntryHash: the entryHash of manifest.json from mdz_read_text or mdz_list_entries with includeHashes (omit it only if the archive has no manifest yet); fails with CONTENT_CONFLICT if it changed since. Returns the new manifest, its entryHash and post-write validation.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        archivePath: {
+          type: 'string',
+          description: 'Absolute or workspace-relative path to the .mdz file.',
+        },
+        expectedEntryHash: {
+          type: 'string',
+          description: 'entryHash of manifest.json from your last read.',
+        },
+        title: { type: 'string', description: 'Document title.' },
+        mode: {
+          type: 'string',
+          enum: ['document', 'project'],
+          description: '"document": one document, possibly split across several Markdown files. "project": several separate documents that link to each other.',
+        },
+        entryPoint: { type: 'string', description: 'Path of the Markdown document that opens first.' },
+        description: { type: ['string', 'null'], description: 'One-sentence description, or null to remove it.' },
+        author: { type: ['string', 'null'], description: 'Author name, or null to remove it.' },
+        language: { type: ['string', 'null'], description: 'Language tag such as en or en-US, or null to remove it.' },
+        license: { type: ['string', 'null'], description: 'SPDX license ID (for example CC-BY-4.0) or license URL, or null to remove it.' },
+        version: { type: ['string', 'null'], description: 'The document\'s own version (not the format\'s), or null to remove it.' },
+        keywords: { type: ['array', 'null'], items: { type: 'string' }, description: 'Keywords, or null to remove them.' },
+        cover: { type: ['string', 'null'], description: 'Archive-relative path of a cover image in the archive, or null to remove it.' },
+      },
+      required: ['archivePath'],
+    },
+  },
+  {
+    name: 'mdz_validate',
+    description:
+      'Check an .mdz archive without changing it: format errors and warnings, links and images in the Markdown documents that point at nothing in the archive, and images that no document uses. Run it before handing a finished archive to someone, and fix what it reports. Returns isValid, errors, warnings, unresolvedReferences (images), unresolvedLinks and orphanedAssetPaths, plus the archive\'s entry point, mode and title.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        archivePath: {
+          type: 'string',
+          description: 'Absolute or workspace-relative path to the .mdz file.',
+        },
+      },
+      required: ['archivePath'],
     },
   },
   {
@@ -274,7 +443,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: 'mdz_list_entries',
     description:
-      'List all non-directory entries inside an .mdz archive. Advanced inspection tool; start with mdz_review_document for default agent workflows. Set includeHashes to get each entry\'s entryHash, needed to replace or remove it with mdz_write_entry or mdz_remove_entry.',
+      'List all non-directory entries inside an .mdz archive. Advanced inspection tool; start with mdz_review_document for default agent workflows. Set includeHashes to get each entry\'s entryHash, needed to change it with mdz_write_entry, mdz_edit_text or mdz_remove_entry (or, for manifest.json, mdz_update_manifest).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -293,13 +462,29 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: 'mdz_search_text',
     description:
-      'Search UTF-8 text entries inside an .mdz archive. Use this directly for grep/find/search requests instead of asking whether to inspect the archive another way.',
+      'Search the text inside .mdz archives: one archive (archivePath), or every archive in a folder and its subfolders (folder). Use it directly for grep/find/search requests, and with folder for "which of my documents mention X": one call searches them all, so don\'t loop over archives with mdz_find_archives. Without archivePath or folder, searches every folder this server may use. In a folder search each match gives its archivePath, a damaged archive is skipped and listed instead of failing the search, and the result says if a limit stopped it early. Grep and file search can\'t see inside an .mdz, which is a ZIP file. To change what you find, edit each archive with mdz_edit_text.',
     inputSchema: {
       type: 'object',
       properties: {
         archivePath: {
           type: 'string',
-          description: 'Absolute or workspace-relative path to the .mdz file.',
+          description: 'Absolute or workspace-relative path of one .mdz file to search. Leave it out to search a folder.',
+        },
+        folder: {
+          type: 'string',
+          description: 'Folder whose .mdz files (in it and its subfolders) to search, instead of archivePath. Absolute, or relative to the first folder this server may use. Skips hidden folders and node_modules, and doesn\'t follow links.',
+        },
+        maxResultsPerArchive: {
+          type: 'number',
+          description: 'Folder search: most matching lines from one archive, so one large archive can\'t fill maxResults. Defaults to 20 and is clamped to 1..1000.',
+        },
+        maxArchives: {
+          type: 'number',
+          description: 'Folder search: most archives to search. Defaults to 500 and is clamped to 1..5000.',
+        },
+        maxDepth: {
+          type: 'number',
+          description: 'Folder search: how many subfolder levels to search (0 = only the folder itself). Defaults to 6 and is clamped to 0..20.',
         },
         query: {
           type: 'string',
@@ -315,10 +500,10 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
         },
         maxResults: {
           type: 'number',
-          description: 'Maximum number of matching lines to return. Defaults to 100 and is clamped to 1..1000.',
+          description: 'Maximum number of matching lines to return, in all. Defaults to 100 and is clamped to 1..1000.',
         },
       },
-      required: ['archivePath', 'query'],
+      required: ['query'],
     },
   },
   {
@@ -640,7 +825,8 @@ export async function handleToolCall(name: string, args: ToolArgs): Promise<Tool
           })
       );
 
-      return jsonResult({
+      const instructions = openingInstructions(archivePath);
+      const result = jsonResult({
         archivePath,
         replaced: existed,
         entryPoint: built.resolvedEntryPoint,
@@ -651,93 +837,174 @@ export async function handleToolCall(name: string, args: ToolArgs): Promise<Tool
         hints,
         packagingWarnings: built.warnings.messages ?? [],
         postWriteValidation: validation,
+        // [mdzip-mcp] #1: how the recipient opens the file.
+        viewer: { ...VIEWER_INFO, openingInstructions: instructions },
       });
+      // The same guidance as plain text, after the JSON, for clients and models that skim it.
+      result.content.push({ type: 'text', text: `How to open this file: ${instructions}` });
+      return result;
     }
 
     case 'mdz_write_entry': {
       const archivePath = stringArg(args, 'archivePath');
+      const batch = await batchChangesArg(args);
+      if (batch) {
+        const applied = await applyChanges(archivePath, batch);
+        return jsonResult({
+          archivePath,
+          results: applied.outcomes,
+          changedPaths: changedPathsOf(applied.mutation, applied.outcomes.map((outcome) => outcome.entryPath)),
+          entryPoint: applied.mutation.resolvedEntryPoint,
+          postWriteValidation: await postWriteValidation(applied.bytes),
+        });
+      }
+
       const entryPath = writableEntryPath(stringArg(args, 'entryPath'), 'mdz_write_entry');
-      const expectedEntryHash = optionalStringArg(args, 'expectedEntryHash');
-      const newContent = await entryContentArg(args);
-
-      const bytes = await readArchiveBytes(archivePath);
-      const archive = await MdzArchiveCore.open(bytes);
-      const existingPath = findExistingPath(archive, entryPath);
-      const caseOnlyMatch = existingPath ? null : archive.findCaseOnlyMatch(entryPath);
-      if (caseOnlyMatch) {
-        throw toolError(
-          'ENTRY_PATH_CASE_MISMATCH',
-          `The archive has "${caseOnlyMatch}", which differs from "${entryPath}" only in case. Paths in an archive are case-sensitive, so writing would add a second file.`,
-          `Retry mdz_write_entry with entryPath "${caseOnlyMatch}" to replace that file, or choose a different name.`,
-          [caseOnlyMatch]
-        );
-      }
-      if (existingPath) {
-        await checkEntryHash(archive, existingPath, expectedEntryHash, 'mdz_write_entry');
-      } else if (expectedEntryHash) {
-        throw toolError(
-          'ENTRY_NOT_FOUND',
-          `Entry not found: ${entryPath}. expectedEntryHash was given, so a replacement was intended, but there is nothing to replace.`,
-          'Call mdz_list_entries to find the file you meant, or omit expectedEntryHash to add a new file at this path.'
-        );
-      }
-
-      const mutation = await mutateArchive(() =>
-        MdzArchiveCore.updateFiles(bytes, [{ path: entryPath, content: newContent }])
-      );
-      const nextBytes = new Uint8Array(await mutation.blob.arrayBuffer());
-      await writeFileAtomic(archivePath, nextBytes); // [mdzip-mcp]
-      const written = await (await MdzArchiveCore.open(nextBytes)).readBytes(entryPath);
-
+      const applied = await applyChanges(archivePath, [
+        {
+          kind: 'write',
+          entryPath,
+          content: await entryContentArg(args),
+          expectedEntryHash: optionalStringArg(args, 'expectedEntryHash'),
+        },
+      ]);
+      const outcome = applied.outcomes[0];
       return jsonResult({
         archivePath,
         entryPath,
-        created: !existingPath,
-        entryHash: hashBytes(written),
-        bytes: written.byteLength,
-        changedPaths: changedPathsOf(mutation, [entryPath]),
-        entryPoint: mutation.resolvedEntryPoint,
-        postWriteValidation: await postWriteValidation(nextBytes),
+        created: outcome.action === 'created',
+        entryHash: outcome.entryHash,
+        bytes: outcome.bytes,
+        changedPaths: changedPathsOf(applied.mutation, [entryPath]),
+        entryPoint: applied.mutation.resolvedEntryPoint,
+        postWriteValidation: await postWriteValidation(applied.bytes),
+      });
+    }
+
+    case 'mdz_edit_text': {
+      const archivePath = stringArg(args, 'archivePath');
+      const request = editRequestArg(args, 'mdz_edit_text');
+      const applied = await applyChanges(archivePath, [request], 'mdz_edit_text');
+      const outcome = applied.outcomes[0];
+      return jsonResult({
+        archivePath,
+        entryPath: outcome.entryPath,
+        replacements: outcome.replacements,
+        entryHash: outcome.entryHash,
+        bytes: outcome.bytes,
+        changedPaths: changedPathsOf(applied.mutation, [outcome.entryPath]),
+        entryPoint: applied.mutation.resolvedEntryPoint,
+        postWriteValidation: await postWriteValidation(applied.bytes),
       });
     }
 
     case 'mdz_remove_entry': {
       const archivePath = stringArg(args, 'archivePath');
       const entryPath = writableEntryPath(stringArg(args, 'entryPath'), 'mdz_remove_entry');
+      const applied = await applyChanges(
+        archivePath,
+        [{ kind: 'remove', entryPath, expectedEntryHash: optionalStringArg(args, 'expectedEntryHash') }],
+        'mdz_remove_entry'
+      );
+      const removedPath = applied.outcomes[0].entryPath;
+      return jsonResult({
+        archivePath,
+        removedPath,
+        changedPaths: changedPathsOf(applied.mutation, [removedPath]),
+        entryPoint: applied.mutation.resolvedEntryPoint,
+        postWriteValidation: await postWriteValidation(applied.bytes),
+      });
+    }
+
+    case 'mdz_update_manifest': {
+      const archivePath = stringArg(args, 'archivePath');
       const expectedEntryHash = optionalStringArg(args, 'expectedEntryHash');
+      const updates = manifestUpdatesArg(args);
 
       const bytes = await readArchiveBytes(archivePath);
       const archive = await MdzArchiveCore.open(bytes);
-      const existingPath = findExistingPath(archive, entryPath);
-      if (!existingPath) {
-        const caseOnlyMatch = archive.findCaseOnlyMatch(entryPath);
+      const manifestPath = findExistingPath(archive, 'manifest.json');
+      if (manifestPath) {
+        const current = hashBytes(await archive.readBytes(manifestPath));
+        if (!expectedEntryHash) {
+          throw toolError(
+            'MISSING_EXPECTED_ENTRY_HASH',
+            'expectedEntryHash is required to change manifest.json.',
+            `Read manifest.json with mdz_read_text, then retry mdz_update_manifest with expectedEntryHash set to its entryHash (currently ${current}).`
+          );
+        }
+        if (current !== expectedEntryHash) {
+          throw toolError(
+            'CONTENT_CONFLICT',
+            `manifest.json has changed since it was last read. Expected entry hash ${expectedEntryHash}, found ${current}.`,
+            'Read manifest.json again with mdz_read_text, check your change still applies, then retry mdz_update_manifest with its new entryHash.'
+          );
+        }
+      } else if (expectedEntryHash) {
         throw toolError(
           'ENTRY_NOT_FOUND',
-          `Entry not found: ${entryPath}${caseOnlyMatch ? ` (the archive has "${caseOnlyMatch}"; paths are case-sensitive)` : ''}.`,
-          'Call mdz_list_entries to inspect valid paths, then retry mdz_remove_entry with one exact archive path.',
-          caseOnlyMatch ? [caseOnlyMatch] : undefined
-        );
-      }
-      await checkEntryHash(archive, existingPath, expectedEntryHash, 'mdz_remove_entry');
-      const entryPoint = await resolveCanonicalEntrypoint(archive);
-      if (entryPoint && samePath(entryPoint, existingPath)) {
-        throw toolError(
-          'ENTRY_IS_ENTRY_POINT',
-          `${existingPath} is the archive's entry point (its main document) and can't be removed.`,
-          'Leave it in place, or replace its content with mdz_write_entry or upsert_canonical_document.'
+          'The archive has no manifest.json, so there is nothing to match expectedEntryHash against.',
+          'Retry mdz_update_manifest without expectedEntryHash to give the archive a manifest.'
         );
       }
 
-      const mutation = await mutateArchive(() => MdzArchiveCore.updateFiles(bytes, [], [existingPath]));
+      if (typeof updates.entryPoint === 'string') {
+        const requested = MdzArchiveCore.normalizePath(updates.entryPoint.replace(/^\.\//, ''));
+        const match = findExistingPath(archive, requested);
+        if (!match || !MdzArchiveCore.isMarkdownFile(match) || MdzArchiveCore.entryPointError(match)) {
+          throw toolError(
+            'ENTRY_POINT_NOT_FOUND',
+            `entryPoint ${updates.entryPoint} is not a Markdown file in the archive.`,
+            'Retry mdz_update_manifest with entryPoint set to one of the Markdown paths listed here (paths are case-sensitive).',
+            listMarkdownPaths(archive)
+          );
+        }
+        updates.entryPoint = match;
+      }
+      if (typeof updates.cover === 'string') {
+        updates.cover = MdzArchiveCore.normalizePath(updates.cover);
+      }
+
+      const nextManifest = MdzPackagerCore.updateManifest(await archive.readManifest(), updates);
+      const mutation = await mutateArchive(() => MdzArchiveCore.updateFiles(bytes, [], [], { manifest: nextManifest }));
       const nextBytes = new Uint8Array(await mutation.blob.arrayBuffer());
       await writeFileAtomic(archivePath, nextBytes); // [mdzip-mcp]
+      const written = await (await MdzArchiveCore.open(nextBytes)).readBytes('manifest.json');
 
       return jsonResult({
         archivePath,
-        removedPath: existingPath,
-        changedPaths: changedPathsOf(mutation, [existingPath]),
+        changedFields: Object.keys(updates),
+        manifest: JSON.parse(new TextDecoder().decode(written)),
+        entryHash: hashBytes(written),
+        changedPaths: ['manifest.json'],
         entryPoint: mutation.resolvedEntryPoint,
         postWriteValidation: await postWriteValidation(nextBytes),
+      });
+    }
+
+    case 'mdz_validate': {
+      const archivePath = stringArg(args, 'archivePath');
+      const bytes = await readArchiveBytes(archivePath);
+      let archive: MdzArchiveCore;
+      try {
+        archive = await MdzArchiveCore.open(bytes);
+      } catch (error) {
+        return jsonResult({
+          archivePath,
+          isValid: false,
+          errors: [`Not a readable MDZip archive: ${error instanceof Error ? error.message : String(error)}`],
+          warnings: [],
+        });
+      }
+      const manifest = await archive.readManifest().catch(() => null);
+      const validation = await postWriteValidation(bytes);
+      return jsonResult({
+        archivePath,
+        ...validation,
+        entryPoint: await archive.resolveEntryPoint().catch(() => null),
+        mode: await archive.resolveMode().catch(() => null),
+        title: typeof manifest?.title === 'string' ? manifest.title : null,
+        summary: validationSummary(validation),
       });
     }
 
@@ -1258,40 +1525,123 @@ function writableEntryPath(rawPath: string, toolName: string): string {
 }
 
 /**
- * Exactly one of content (text), sourcePath (a file on disk) or contentBase64.
+ * Exactly one of content (text), sourcePath (a file on disk), contentBase64, contentBlock
+ * (another tool's content block, passed through) or contentBytes.
  */
 async function entryContentArg(args: ToolArgs, toolName = 'mdz_write_entry', label?: string): Promise<string | Uint8Array> {
   const text = typeof args?.content === 'string' ? args.content : undefined;
   const sourcePath = optionalStringArg(args, 'sourcePath');
   const base64 = optionalStringArg(args, 'contentBase64');
-  const given = [text !== undefined, sourcePath !== undefined, base64 !== undefined].filter(Boolean).length;
+  const block = args?.contentBlock ?? undefined;
+  const byteList = args?.contentBytes ?? undefined;
+  const given = [text, sourcePath, base64, block, byteList].filter((value) => value !== undefined).length;
   const prefix = label ? `${label}: ` : '';
   if (given !== 1) {
     throw toolError(
       given === 0 ? 'MISSING_CONTENT' : 'AMBIGUOUS_CONTENT',
       prefix + (given === 0 ? 'No content given.' : 'Give the content in only one form.'),
-      `Retry ${toolName} with exactly one of content (UTF-8 text), sourcePath (a file on disk) or contentBase64 (binary).`
+      `Retry ${toolName} with exactly one of ${CONTENT_FORMS}.`
     );
   }
   if (text !== undefined) {
     return text;
   }
   if (sourcePath !== undefined) {
-    try {
-      return new Uint8Array(await fs.readFile(sourcePath));
-    } catch (error) {
-      throw toolError(
-        'SOURCE_NOT_READABLE',
-        `${prefix}Can't read sourcePath ${sourcePath}: ${error instanceof Error ? error.message : String(error)}`,
-        `Retry ${toolName} with the absolute path of an existing file, or pass the content inline.`
-      );
-    }
+    return readSourceFile(sourcePath, 'sourcePath', prefix, toolName);
   }
-  const decoded = Buffer.from(base64 as string, 'base64');
-  if (decoded.toString('base64').replace(/=+$/, '') !== (base64 as string).replace(/\s+/g, '').replace(/=+$/, '')) {
-    throw toolError('INVALID_BASE64', `${prefix}contentBase64 is not valid base64.`, `Retry ${toolName} with standard base64, or use sourcePath for a file on disk.`);
+  if (base64 !== undefined) {
+    return decodeBase64(base64, 'contentBase64', prefix, toolName);
+  }
+  if (byteList !== undefined) {
+    if (!Array.isArray(byteList) || byteList.some((value) => !Number.isInteger(value) || value < 0 || value > 255)) {
+      throw toolError('INVALID_CONTENT_BYTES', `${prefix}contentBytes must be a list of integers from 0 to 255.`, `Fix contentBytes and retry ${toolName}.`);
+    }
+    return Uint8Array.from(byteList as number[]);
+  }
+  return contentBlockBytes(block, prefix, toolName);
+}
+
+async function readSourceFile(sourcePath: string, field: string, prefix: string, toolName: string): Promise<Uint8Array> {
+  try {
+    return new Uint8Array(await fs.readFile(sourcePath));
+  } catch (error) {
+    throw toolError(
+      'SOURCE_NOT_READABLE',
+      `${prefix}Can't read ${field} ${sourcePath}: ${error instanceof Error ? error.message : String(error)}`,
+      `Retry ${toolName} with the absolute path of an existing file, or pass the content inline.`
+    );
+  }
+}
+
+/** Standard base64, with or without a data: URL prefix. */
+function decodeBase64(value: string, field: string, prefix: string, toolName: string): Uint8Array {
+  const dataUrl = value.match(/^data:[^,]*;base64,/i);
+  const base64 = (dataUrl ? value.slice(dataUrl[0].length) : value).replace(/\s+/g, '');
+  const decoded = Buffer.from(base64, 'base64');
+  if (decoded.toString('base64').replace(/=+$/, '') !== base64.replace(/=+$/, '')) {
+    throw toolError('INVALID_BASE64', `${prefix}${field} is not valid base64.`, `Retry ${toolName} with standard base64, or use sourcePath for a file on disk.`);
   }
   return new Uint8Array(decoded);
+}
+
+/**
+ * [mdzip-mcp] #2: an MCP content block as another tool returned it, so binary content can be
+ * passed along without the agent decoding it or saving a temp file. A resource_link's file:
+ * URI was checked against the allowed folders before the handler runs (roots.ts).
+ */
+async function contentBlockBytes(block: unknown, prefix: string, toolName: string): Promise<string | Uint8Array> {
+  const record = block && typeof block === 'object' && !Array.isArray(block) ? (block as Record<string, unknown>) : undefined;
+  const unsupported = (detail: string) =>
+    toolError(
+      'UNSUPPORTED_CONTENT_BLOCK',
+      `${prefix}contentBlock ${detail}.`,
+      `Pass an image, audio, text or resource block exactly as the other tool returned it, or a resource_link with a file: URI. For anything else, retry ${toolName} with contentBase64 or sourcePath.`
+    );
+  if (!record || typeof record.type !== 'string') {
+    throw unsupported('must be an MCP content block object with a type');
+  }
+  switch (record.type) {
+    case 'image':
+    case 'audio':
+      if (typeof record.data !== 'string') {
+        throw unsupported(`of type ${record.type} has no data`);
+      }
+      return decodeBase64(record.data, 'contentBlock.data', prefix, toolName);
+    case 'text':
+      if (typeof record.text !== 'string') {
+        throw unsupported('of type text has no text');
+      }
+      return record.text;
+    case 'resource': {
+      const resource = record.resource && typeof record.resource === 'object' ? (record.resource as Record<string, unknown>) : undefined;
+      if (typeof resource?.blob === 'string') {
+        return decodeBase64(resource.blob, 'contentBlock.resource.blob', prefix, toolName);
+      }
+      if (typeof resource?.text === 'string') {
+        return resource.text;
+      }
+      throw unsupported('of type resource has neither resource.blob nor resource.text');
+    }
+    case 'resource_link': {
+      const uri = typeof record.uri === 'string' ? record.uri : '';
+      if (!/^file:/i.test(uri)) {
+        throw toolError(
+          'UNSUPPORTED_CONTENT_BLOCK',
+          `${prefix}contentBlock is a resource_link to ${uri || 'no URI'}, which this server can't fetch; it reads only file: links.`,
+          'Read the resource with the tool or server that owns it and pass the result as contentBlock, or save it to disk and use sourcePath.'
+        );
+      }
+      let filePath: string;
+      try {
+        filePath = fileURLToPath(uri);
+      } catch {
+        throw toolError('INVALID_FILE_URI', `${prefix}contentBlock.uri ${uri} is not a file: URI this server can read.`, 'Pass a file: URI of a local file, or use sourcePath.');
+      }
+      return readSourceFile(filePath, 'contentBlock.uri', prefix, toolName);
+    }
+    default:
+      throw unsupported(`has type ${record.type}, which holds no file content`);
+  }
 }
 
 /**
@@ -1330,6 +1680,329 @@ async function checkEntryHash(
   }
 }
 
+// [mdzip-mcp] Batch writes (#3) and exact-text edits (#5) share one pipeline with single
+// writes and removals: every change is checked first, then applied in one updateFiles call,
+// so the archive is rewritten once and nothing is written if any change is refused.
+
+type ChangeRequest =
+  | { kind: 'write'; entryPath: string; content: string | Uint8Array; expectedEntryHash?: string; label?: string }
+  | { kind: 'edit'; entryPath: string; oldText: string; newText: string; replaceAll: boolean; expectedEntryHash?: string; label?: string }
+  | { kind: 'remove'; entryPath: string; expectedEntryHash?: string; label?: string };
+
+type ChangeOutcome = {
+  entryPath: string;
+  action: 'created' | 'replaced' | 'edited' | 'removed';
+  replacements?: number;
+  entryHash?: string;
+  bytes?: number;
+};
+
+/** The writes, edits and removals lists of mdz_write_entry, or undefined for a single write. */
+async function batchChangesArg(args: ToolArgs): Promise<ChangeRequest[] | undefined> {
+  const lists = ['writes', 'edits', 'removals'] as const;
+  if (!lists.some((key) => args?.[key] !== undefined)) {
+    return undefined;
+  }
+  const single = ['entryPath', 'content', 'sourcePath', 'contentBase64', 'contentBlock', 'contentBytes', 'expectedEntryHash'].filter(
+    (key) => args?.[key] !== undefined
+  );
+  if (single.length) {
+    throw toolError(
+      'AMBIGUOUS_CHANGES',
+      `Give either one file (entryPath and its content) or the lists writes, edits and removals, not both (found ${single.join(', ')}).`,
+      'Move the single file into writes as {entryPath, content, expectedEntryHash}, then retry mdz_write_entry.'
+    );
+  }
+  const requests: ChangeRequest[] = [];
+  for (const key of lists) {
+    const raw = args?.[key];
+    if (raw === undefined) {
+      continue;
+    }
+    if (!Array.isArray(raw)) {
+      throw toolError('INVALID_CHANGES', `${key} must be a list.`, `Retry mdz_write_entry with ${key} as a list of objects.`);
+    }
+    for (const [index, item] of raw.entries()) {
+      const record = item && typeof item === 'object' ? (item as Record<string, unknown>) : undefined;
+      const rawPath = typeof record?.entryPath === 'string' ? record.entryPath : '';
+      const label = `${key}[${index}]${rawPath ? ` (${rawPath})` : ''}`;
+      if (!record || !rawPath.trim()) {
+        throw toolError('INVALID_CHANGES', `${label} needs an entryPath.`, 'Give every item an entryPath, then retry mdz_write_entry.');
+      }
+      const entryPath = writableEntryPath(rawPath, 'mdz_write_entry');
+      const expectedEntryHash = optionalStringArg(record, 'expectedEntryHash');
+      if (key === 'writes') {
+        requests.push({ kind: 'write', entryPath, content: await entryContentArg(record, 'mdz_write_entry', label), expectedEntryHash, label });
+      } else if (key === 'edits') {
+        requests.push({ ...editRequestArg(record, 'mdz_write_entry', label), label });
+      } else {
+        requests.push({ kind: 'remove', entryPath, expectedEntryHash, label });
+      }
+    }
+  }
+  if (!requests.length) {
+    throw toolError('MISSING_CHANGES', 'writes, edits and removals are all empty.', 'Retry mdz_write_entry with at least one change.');
+  }
+  return requests;
+}
+
+/** oldText, newText and replaceAll of mdz_edit_text or one item of edits. */
+function editRequestArg(record: ToolArgs, toolName: string, label?: string): Extract<ChangeRequest, { kind: 'edit' }> {
+  const prefix = label ? `${label}: ` : '';
+  const entryPath = writableEntryPath(stringArg(record, 'entryPath'), toolName);
+  const oldText = record?.oldText;
+  const newText = record?.newText;
+  if (typeof oldText !== 'string' || oldText === '') {
+    throw toolError('MISSING_OLD_TEXT', `${prefix}oldText must be the non-empty text to replace.`, `Copy the exact text from the file into oldText and retry ${toolName}.`);
+  }
+  if (typeof newText !== 'string') {
+    throw toolError('MISSING_NEW_TEXT', `${prefix}newText is required (an empty string deletes oldText).`, `Retry ${toolName} with newText.`);
+  }
+  return {
+    kind: 'edit',
+    entryPath,
+    oldText,
+    newText,
+    replaceAll: optionalBooleanArg(record, 'replaceAll') ?? false,
+    expectedEntryHash: optionalStringArg(record, 'expectedEntryHash'),
+  };
+}
+
+/** Prefixes a tool error with the batch item it came from. */
+async function forItem<T>(label: string | undefined, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (label && error instanceof MdzToolError) {
+      throw new MdzToolError({ ...error.payload, message: `${label}: ${error.payload.message}` });
+    }
+    throw error;
+  }
+}
+
+async function applyChanges(
+  archivePath: string,
+  requests: ChangeRequest[],
+  toolName = 'mdz_write_entry'
+): Promise<{ bytes: Uint8Array; mutation: Awaited<ReturnType<typeof MdzArchiveCore.updateFiles>>; outcomes: ChangeOutcome[] }> {
+  const bytes = await readArchiveBytes(archivePath);
+  const archive = await MdzArchiveCore.open(bytes);
+
+  // One kind of change per file; several edits to one file are fine and apply in order.
+  const kinds = new Map<string, Set<string>>();
+  for (const request of requests) {
+    const key = request.entryPath.normalize('NFC');
+    const seen = kinds.get(key) ?? new Set<string>();
+    if (seen.size && (request.kind !== 'edit' || !seen.has('edit') || seen.size > 1)) {
+      throw toolError(
+        'DUPLICATE_ENTRY_PATH',
+        `${request.entryPath} is changed more than once (${[...seen, request.kind].join(' and ')}).`,
+        `Give each file one change: one write, one removal, or a list of edits. Then retry ${toolName}.`,
+        [request.entryPath]
+      );
+    }
+    seen.add(request.kind);
+    kinds.set(key, seen);
+  }
+
+  const entryPoint = await resolveCanonicalEntrypoint(archive);
+  const writes: Array<{ path: string; content: string | Uint8Array }> = [];
+  const removals: string[] = [];
+  const outcomes: ChangeOutcome[] = [];
+  const edited = new Map<string, { text: string; outcome: ChangeOutcome }>();
+
+  for (const request of requests) {
+    await forItem(request.label, async () => {
+      const existingPath = findExistingPath(archive, request.entryPath);
+      const caseOnlyMatch = existingPath ? null : archive.findCaseOnlyMatch(request.entryPath);
+
+      if (request.kind === 'write') {
+        if (caseOnlyMatch) {
+          throw toolError(
+            'ENTRY_PATH_CASE_MISMATCH',
+            `The archive has "${caseOnlyMatch}", which differs from "${request.entryPath}" only in case. Paths in an archive are case-sensitive, so writing would add a second file.`,
+            `Retry ${toolName} with entryPath "${caseOnlyMatch}" to replace that file, or choose a different name.`,
+            [caseOnlyMatch]
+          );
+        }
+        if (existingPath) {
+          await checkEntryHash(archive, existingPath, request.expectedEntryHash, 'mdz_write_entry');
+        } else if (request.expectedEntryHash) {
+          throw toolError(
+            'ENTRY_NOT_FOUND',
+            `Entry not found: ${request.entryPath}. expectedEntryHash was given, so a replacement was intended, but there is nothing to replace.`,
+            'Call mdz_list_entries to find the file you meant, or omit expectedEntryHash to add a new file at this path.'
+          );
+        }
+        writes.push({ path: request.entryPath, content: request.content });
+        outcomes.push({ entryPath: request.entryPath, action: existingPath ? 'replaced' : 'created' });
+        return;
+      }
+
+      if (!existingPath) {
+        throw toolError(
+          'ENTRY_NOT_FOUND',
+          `Entry not found: ${request.entryPath}${caseOnlyMatch ? ` (the archive has "${caseOnlyMatch}"; paths are case-sensitive)` : ''}.`,
+          `Call mdz_list_entries to inspect valid paths, then retry ${toolName} with one exact archive path.`,
+          caseOnlyMatch ? [caseOnlyMatch] : undefined
+        );
+      }
+      await checkEntryHash(archive, existingPath, request.expectedEntryHash, request.kind === 'remove' ? 'mdz_remove_entry' : 'mdz_edit_text');
+
+      if (request.kind === 'remove') {
+        if (entryPoint && samePath(entryPoint, existingPath)) {
+          throw toolError(
+            'ENTRY_IS_ENTRY_POINT',
+            `${existingPath} is the archive's entry point (its main document) and can't be removed.`,
+            'Leave it in place, or replace its content with mdz_write_entry or upsert_canonical_document. To make another document the main one, use mdz_update_manifest first.'
+          );
+        }
+        removals.push(existingPath);
+        outcomes.push({ entryPath: existingPath, action: 'removed' });
+        return;
+      }
+
+      let state = edited.get(existingPath);
+      if (!state) {
+        state = { text: decodeEditableText(await archive.readBytes(existingPath), existingPath, toolName), outcome: { entryPath: existingPath, action: 'edited', replacements: 0 } };
+        edited.set(existingPath, state);
+        outcomes.push(state.outcome);
+      }
+      const result = applyTextEdit(state.text, request, toolName);
+      state.text = result.text;
+      state.outcome.replacements = (state.outcome.replacements ?? 0) + result.count;
+    });
+  }
+  for (const [entryPath, state] of edited) {
+    // Bytes, so a non-Markdown file keeps its line endings and BOM. (core-js saves Markdown with LF either way.)
+    writes.push({ path: entryPath, content: new Uint8Array(Buffer.from(state.text, 'utf8')) });
+  }
+
+  const mutation = await mutateArchive(() => MdzArchiveCore.updateFiles(bytes, writes, removals));
+  const nextBytes = new Uint8Array(await mutation.blob.arrayBuffer());
+  await writeFileAtomic(archivePath, nextBytes); // [mdzip-mcp]
+
+  const written = await MdzArchiveCore.open(nextBytes);
+  for (const outcome of outcomes) {
+    if (outcome.action !== 'removed') {
+      const entryBytes = await written.readBytes(outcome.entryPath);
+      outcome.entryHash = hashBytes(entryBytes);
+      outcome.bytes = entryBytes.byteLength;
+    }
+  }
+  return { bytes: nextBytes, mutation, outcomes };
+}
+
+/** A text entry's content for an edit; binary files are refused. Keeps a BOM so it survives the edit. */
+function decodeEditableText(bytes: Uint8Array, entryPath: string, toolName: string): string {
+  const notText = () =>
+    toolError(
+      'ENTRY_NOT_TEXT',
+      `${entryPath} is a binary file, not UTF-8 text, so it can't be edited as text.`,
+      `Replace the whole file with mdz_write_entry instead of ${toolName}.`
+    );
+  const mimeType = mimeTypeForImagePath(entryPath);
+  if (mimeType && mimeType !== 'image/svg+xml') {
+    throw notText();
+  }
+  let text: string;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    throw notText();
+  }
+  if (text.includes('\u0000')) {
+    throw notText();
+  }
+  return text;
+}
+
+/**
+ * Replaces oldText in text: exactly one occurrence, or every one with replaceAll. An oldText
+ * written with LF also matches a CRLF file (and the reverse); newText takes the file's line endings.
+ */
+function applyTextEdit(
+  text: string,
+  edit: { entryPath: string; oldText: string; newText: string; replaceAll: boolean },
+  toolName: string
+): { text: string; count: number } {
+  const toLf = (value: string) => value.replace(/\r\n/g, '\n');
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const withEol = (value: string) => toLf(value).replace(/\n/g, eol);
+  const candidates = [edit.oldText];
+  if (withEol(edit.oldText) !== edit.oldText) {
+    candidates.push(withEol(edit.oldText));
+  }
+  const newText = withEol(edit.newText);
+
+  for (const oldText of candidates) {
+    const parts = text.split(oldText);
+    const count = parts.length - 1;
+    if (count === 0) {
+      continue;
+    }
+    if (count > 1 && !edit.replaceAll) {
+      throw toolError(
+        'TEXT_NOT_UNIQUE',
+        `oldText was found ${count} times in ${edit.entryPath}, so the edit could land in the wrong place. Nothing was changed.`,
+        `Add surrounding text to oldText so it matches once, or set replaceAll to true to replace all ${count}. Then retry ${toolName}.`
+      );
+    }
+    return { text: parts.join(newText), count };
+  }
+  throw toolError(
+    'TEXT_NOT_FOUND',
+    `oldText was not found in ${edit.entryPath}. Nothing was changed.`,
+    `Read the file again with mdz_read_text, copy oldText exactly as it is there (spaces, punctuation and case included), then retry ${toolName}.`
+  );
+}
+
+/** The manifest fields mdz_update_manifest may change; null removes an optional one. */
+function manifestUpdatesArg(args: ToolArgs): Record<string, unknown> {
+  const updates: Record<string, unknown> = {};
+  const invalid = (field: string, expected: string) =>
+    toolError('INVALID_MANIFEST_FIELD', `${field} must be ${expected}.`, `Fix ${field} and retry mdz_update_manifest.`);
+
+  for (const field of ['title', 'mode', 'entryPoint']) {
+    const value = args?.[field];
+    if (value === undefined) {
+      continue;
+    }
+    if (typeof value !== 'string' || !value.trim()) {
+      throw invalid(field, 'a non-empty string (it can be changed but not removed)');
+    }
+    updates[field] = value.trim();
+  }
+  if (updates.mode !== undefined && updates.mode !== 'document' && updates.mode !== 'project') {
+    throw invalid('mode', '"document" or "project"');
+  }
+  for (const field of ['description', 'author', 'language', 'license', 'version', 'cover']) {
+    const value = args?.[field];
+    if (value === undefined) {
+      continue;
+    }
+    if (value !== null && typeof value !== 'string') {
+      throw invalid(field, 'a string, or null to remove it');
+    }
+    updates[field] = typeof value === 'string' && value.trim() ? value.trim() : null;
+  }
+  if (args?.keywords !== undefined) {
+    const value = args.keywords;
+    if (value !== null && (!Array.isArray(value) || value.some((item) => typeof item !== 'string'))) {
+      throw invalid('keywords', 'a list of strings, or null to remove them');
+    }
+    updates.keywords = Array.isArray(value) && value.length ? value.map((item: string) => item.trim()).filter(Boolean) : null;
+  }
+  if (!Object.keys(updates).length) {
+    throw toolError(
+      'MISSING_CHANGES',
+      'No manifest field to change was given.',
+      'Retry mdz_update_manifest with at least one of title, mode, entryPoint, description, author, language, license, version, keywords or cover.'
+    );
+  }
+  return updates;
+}
+
 /** Run a core-js mutation, turning its coded errors into tool errors with a next step. */
 async function mutateArchive<T>(run: () => Promise<T>): Promise<T> {
   try {
@@ -1343,6 +2016,9 @@ async function mutateArchive<T>(run: () => Promise<T>): Promise<T> {
         message,
         'This change would make a different file the archive\'s main document. Use another path (for example in a subfolder), or ask the user to change the entry point.'
       );
+    }
+    if (code === 'ERR_MANIFEST_INVALID' || code === 'ERR_ENTRYPOINT_INVALID' || code === 'ERR_ENTRYPOINT_MISSING') {
+      throw toolError('MANIFEST_INVALID', message, 'Nothing was written. Fix the manifest value the message names, then retry.');
     }
     if (typeof code === 'string' && code.startsWith('ERR_PATH')) {
       throw toolError('INVALID_ENTRY_PATH', message, 'Retry with an archive-relative file path: forward slashes, no leading slash, no "..".');
@@ -1365,10 +2041,101 @@ async function postWriteValidation(bytes: Uint8Array) {
     isValid: validation.isValid,
     errors: validation.errors,
     warnings: validation.warnings,
-    // Images that no document references, and references (links, images) that point at nothing.
+    // Images that no document references, and images that point at nothing.
     orphanedAssetPaths: orphans.orphanedAssetPaths,
     unresolvedReferences: orphans.unresolvedReferences,
+    // [mdzip-mcp] #3: links to files that aren't in the archive.
+    unresolvedLinks: await findUnresolvedLinks(await MdzArchiveCore.open(bytes)),
   };
+}
+
+function validationSummary(validation: Awaited<ReturnType<typeof postWriteValidation>>): string {
+  const problems = [
+    validation.errors.length && `${validation.errors.length} error(s)`,
+    validation.warnings.length && `${validation.warnings.length} warning(s)`,
+    validation.unresolvedReferences.length && `${validation.unresolvedReferences.length} image reference(s) that don't resolve`,
+    validation.unresolvedLinks.length && `${validation.unresolvedLinks.length} link(s) that don't resolve`,
+    validation.orphanedAssetPaths.length && `${validation.orphanedAssetPaths.length} image(s) nothing uses`,
+  ].filter(Boolean);
+  return problems.length ? `Found ${problems.join(', ')}.` : 'No problems found.';
+}
+
+type UnresolvedLink = { sourcePath: string; link: string; reason: 'not-found' | 'invalid-path' | 'outside-archive' };
+
+// Inline links [text](target "title"), reference definitions [id]: target (not footnotes) and
+// HTML <a href>; not images
+// (findOrphanedAssets checks those), and not inside code.
+const INLINE_LINK_RE = /(?<!!)\[(?:[^\]\\]|\\.)*\]\(\s*(<[^>]*>|[^\s)]+)(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)/g;
+const LINK_DEFINITION_RE = /^ {0,3}\[(?!\^)[^\]]+\]:\s*(<[^>]*>|\S+)/gm;
+const HTML_HREF_RE = /<a\b[^>]*\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
+
+/**
+ * Links in the archive's Markdown documents whose target isn't an entry, resolved as in spec
+ * §9.3: relative to the linking file, fragment and query removed, each segment percent-decoded.
+ * External URLs and same-document anchors are skipped. Links that climb above the archive
+ * (§9.4, optional) are reported as outside-archive, since a recipient may not have those files.
+ */
+async function findUnresolvedLinks(archive: MdzArchiveCore): Promise<UnresolvedLink[]> {
+  const unresolved: UnresolvedLink[] = [];
+  const entries = archive.listEntries().filter((entry) => !entry.isDirectory);
+  for (const entry of entries.filter((item) => item.isMarkdown)) {
+    const markdown = stripCode(await archive.readText(entry.path));
+    const targets = [
+      ...[...markdown.matchAll(INLINE_LINK_RE)].map((match) => match[1]),
+      ...[...markdown.matchAll(LINK_DEFINITION_RE)].map((match) => match[1]),
+      ...[...markdown.matchAll(HTML_HREF_RE)].map((match) => match[1] ?? match[2] ?? match[3] ?? ''),
+    ];
+    for (const raw of targets) {
+      const link = stripAngleBrackets(raw.trim());
+      const reason = linkProblem(archive, entry.path, link);
+      if (reason) {
+        unresolved.push({ sourcePath: entry.path, link, reason });
+      }
+    }
+  }
+  return unresolved;
+}
+
+function linkProblem(archive: MdzArchiveCore, fromPath: string, link: string): UnresolvedLink['reason'] | undefined {
+  if (!link || /^[a-zA-Z][a-zA-Z\d+.-]*:/.test(link) || link.startsWith('//')) {
+    return undefined; // External URL (§9.2).
+  }
+  const target = link.split('#')[0].split('?')[0];
+  if (!target) {
+    return undefined; // The document itself.
+  }
+  if (target.startsWith('/') || target.includes('\\') || target.endsWith('/')) {
+    return 'invalid-path';
+  }
+  const stack = fromPath.split('/').slice(0, -1);
+  for (const rawSegment of target.split('/')) {
+    let segment: string;
+    try {
+      segment = decodeURIComponent(rawSegment);
+    } catch {
+      return 'invalid-path';
+    }
+    if (/[\/\\\u0000-\u001f]/.test(segment)) {
+      return 'invalid-path';
+    }
+    if (segment === '' || segment === '.') {
+      continue;
+    }
+    if (segment === '..') {
+      if (!stack.length) {
+        return 'outside-archive';
+      }
+      stack.pop();
+      continue;
+    }
+    stack.push(segment);
+  }
+  return findExistingPath(archive, stack.join('/')) ? undefined : 'not-found';
+}
+
+/** Removes fenced code blocks and inline code, so links shown as code aren't checked. */
+function stripCode(markdown: string): string {
+  return markdown.replace(/^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[ \t]*$|(?![\s\S]))/gm, '').replace(/`+[^`\n]*`+/g, '');
 }
 
 function clampInteger(value: number, min: number, max: number): number {
@@ -1382,7 +2149,7 @@ function clampInteger(value: number, min: number, max: number): number {
   return rounded;
 }
 
-async function searchArchiveText(
+export async function searchArchiveText(
   archive: MdzArchiveCore,
   query: string,
   options: { caseSensitive: boolean; maxResults: number; regex: boolean }
@@ -1427,7 +2194,7 @@ async function searchArchiveText(
   return matches;
 }
 
-function createTextMatcher(
+export function createTextMatcher(
   query: string,
   caseSensitive: boolean,
   regex: boolean

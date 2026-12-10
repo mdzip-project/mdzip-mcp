@@ -77,7 +77,7 @@ test('the read-only checkbox hides the write tools', async () => {
   const client = await connect(argsFor({ ...defaults(), allowed_folders: [folderA], read_only: true }));
   try {
     const names = (await client.listTools()).tools.map((tool) => tool.name);
-    assert.equal(names.length, 7);
+    assert.equal(names.length, 8);
   } finally {
     await client.close();
   }

@@ -22,13 +22,16 @@ The folder holds both formats: `.claude-plugin/plugin.json` and `.mcp.json` for 
 | `mdz_find_archives` | Find `.mdz` files in a folder and its subfolders |
 | `mdz_review_document` | The main Markdown document, its images, and a content hash for safe writes |
 | `mdz_list_entries` | Every file in the archive |
-| `mdz_search_text` | Search the archive's text files |
+| `mdz_search_text` | Search the text in one archive, or in every archive in a folder |
 | `mdz_read_text` | Read one text file |
 | `mdz_read_image` | Read one image |
 | `mdz_read_markdown_embedded_images` | The Markdown with its images inlined |
+| `mdz_validate` | Check an archive for format problems and broken links, without changing it |
 | `upsert_canonical_document` | Replace the main document |
 | `mdz_create_archive` | Create a new `.mdz` from files |
-| `mdz_write_entry` | Add or replace a file in an archive |
+| `mdz_write_entry` | Add or replace a file in an archive, or change several in one go |
+| `mdz_edit_text` | Replace an exact piece of text in a file, without sending the whole file |
+| `mdz_update_manifest` | Change an archive's title, main document or other details |
 | `mdz_remove_entry` | Remove a file from an archive |
 
 Each tool is marked as reading or writing, so the app can ask before it changes a file. Write tools refuse to overwrite an archive that changed since it was read, and write to a temporary file first, so a failed write leaves the archive as it was.

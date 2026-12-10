@@ -5,7 +5,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { connect, call, makeTempDir, exists } = require('./helpers.cjs');
 
-const WRITE_TOOLS = ['upsert_canonical_document', 'mdz_create_archive', 'mdz_write_entry', 'mdz_remove_entry'];
+const WRITE_TOOLS = ['upsert_canonical_document', 'mdz_create_archive', 'mdz_write_entry', 'mdz_remove_entry', 'mdz_edit_text', 'mdz_update_manifest'];
 
 let temp;
 let archive;
@@ -34,7 +34,8 @@ test('read-only lists only the tools that read', async () => {
   }
   assert.ok(names.includes('mdz_review_document'));
   assert.ok(names.includes('mdz_find_archives'));
-  assert.equal(names.length, 7);
+  assert.ok(names.includes('mdz_validate'));
+  assert.equal(names.length, 8);
 });
 
 test('read-only refuses write calls and changes nothing', async () => {
@@ -45,6 +46,9 @@ test('read-only refuses write calls and changes nothing', async () => {
     await call(readOnly, 'mdz_write_entry', { archivePath: archive, entryPath: 'notes.md', content: 'x' }),
     await call(readOnly, 'mdz_remove_entry', { archivePath: archive, entryPath: 'AGENTS.md', expectedEntryHash: 'x' }),
     await call(readOnly, 'upsert_canonical_document', { archivePath: archive, content: '# Changed\n', expectedContentHash: 'x' }),
+    await call(readOnly, 'mdz_edit_text', { archivePath: archive, entryPath: 'index.md', oldText: 'Doc', newText: 'X', expectedEntryHash: 'x' }),
+    await call(readOnly, 'mdz_update_manifest', { archivePath: archive, title: 'X', expectedEntryHash: 'x' }),
+    await call(readOnly, 'mdz_write_entry', { archivePath: archive, writes: [{ entryPath: 'a.md', content: 'x' }] }),
   ];
   for (const result of results) {
     assert.equal(result.isError, true);
@@ -66,7 +70,7 @@ test('read-only is in the instructions', () => {
 
 test('without --read-only, all tools are listed with read/write hints', async () => {
   const tools = (await writable.listTools()).tools;
-  assert.equal(tools.length, 11);
+  assert.equal(tools.length, 14);
   for (const tool of tools) {
     const isWrite = WRITE_TOOLS.includes(tool.name);
     assert.equal(tool.annotations?.readOnlyHint, !isWrite, tool.name);

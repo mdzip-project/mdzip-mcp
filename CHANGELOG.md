@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+- `mdz_create_archive` says how to open the new file: its result has `viewer`, with opening instructions that recommend [MDZip Studio](https://mdzip.org/studio) (free for Windows, macOS and Linux) and name other apps that open `.mdz` files, plus the same instructions as a plain-text block. The tool description asks agents to pass them on once to users who may not know MDZip. It's fixed text, so creating an archive still needs no network. ([#1](https://github.com/mdzip-project/mdzip-mcp/issues/1))
+- Binary content without base64 or temp files: `mdz_write_entry` and `mdz_create_archive` take `contentBlock`, a content block exactly as another MCP tool returned it (an image or audio block, an embedded resource, a text block, or a `resource_link` with a `file:` URI inside the allowed folders), and `contentBytes`, a list of byte values. `contentBase64` also takes a `data:` URL. ([#2](https://github.com/mdzip-project/mdzip-mcp/issues/2))
+- Batch changes: `mdz_write_entry` without `entryPath` takes `writes`, `edits` and `removals` lists and applies them in one archive rewrite, all or nothing, each guarded by its own `expectedEntryHash`. ([#3](https://github.com/mdzip-project/mdzip-mcp/issues/3))
+- New tool `mdz_update_manifest`: change an archive's title, mode, entry point, description, author, language, license, version, keywords or cover, keeping every other manifest field. Guarded by `manifest.json`'s hash; an `entryPoint` that isn't a Markdown file in the archive is refused. ([#3](https://github.com/mdzip-project/mdzip-mcp/issues/3))
+- New tool `mdz_validate`: check an archive without changing it, for format errors and warnings, images and links that point at nothing in the archive, and images nothing uses. Every write now also reports links that don't resolve (`unresolvedLinks`), next to the images it already reported. ([#3](https://github.com/mdzip-project/mdzip-mcp/issues/3))
+- `mdz_search_text` searches a whole folder: pass `folder` instead of `archivePath` (or neither, to search every allowed folder) to search every `.mdz` in a folder tree in one call. Each match gives its archive; `maxResultsPerArchive` keeps one archive from filling the results; the result says when a limit stopped the search early, and lists damaged archives it skipped. `archivePath` searches work as before. ([#4](https://github.com/mdzip-project/mdzip-mcp/issues/4))
+- New tool `mdz_edit_text`: change part of a text file by replacing an exact piece of text, without sending the whole file. The text must match once (or every time, with `replaceAll`); LF text matches a CRLF file; guarded by `expectedEntryHash`; refused for `manifest.json`, binary files and `--read-only`. ([#5](https://github.com/mdzip-project/mdzip-mcp/issues/5))
+
 ## 0.3.1 (2026-12-03)
 
 - The default size limit is now 1 GB (was 100 MB), in the server and in the Claude Desktop extension's settings. 100 MB refused real documents the server handles easily: a 146 MB archive lists, searches and reads in under a second per call at about 270 MB of memory. Change it with `--max-file-mb <n>` as before; archives may still unpack to 10 times the limit.
