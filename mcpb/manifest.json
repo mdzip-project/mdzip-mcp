@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "mdzip",
   "display_name": "MDZip",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Read, search and edit MDZip (.mdz) documents: Markdown plus its images in one file.",
   "long_description": "Lets Claude work with MDZip (`.mdz`) documents on your computer. An `.mdz` is a Markdown document with its images and other files in one zip, so a whole document travels as a single file.\n\nClaude can:\n\n- read a document and the pictures it uses in one step, including SVG diagrams (as source and as a rendered picture)\n- search it and read any file inside it, or search every `.mdz` in a folder at once\n- edit the document, change a sentence without rewriting the whole file, add or replace pictures and other files, change its title and other details, and create new `.mdz` files\n- check a document for broken links and pictures before you share it\n- find the `.mdz` files in your folders\n\nIt only works inside the folders you choose, and you can make it read-only. A change is refused if the file changed since Claude last read it, and a failed save leaves the file as it was.\n\nEverything runs on your computer. The extension sends nothing over the network and collects no data.",
   "author": {
