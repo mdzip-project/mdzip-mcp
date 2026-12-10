@@ -1,0 +1,11 @@
+{
+  // Declarations for the library entry (dist/types/src/tools.d.ts), made by npm run build.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "outDir": "dist/types"
+  },
+  "include": ["src/tools.ts", "src/*.d.ts"]
+}

@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- The tools as a library: `require('@mdzip/mcp-server/tools')` gives `listTools`, `callTool` (with `roots` and `readOnly` options, as `--root` and `--read-only`), `toToolErrorResult`, `isReadOnlyTool`, `TOOL_DEFINITIONS`, `createMdzMcpServer` and what the stdio server sets up, with TypeScript declarations. It's bundled like the server (`dist/tools.js`), so it adds no dependencies; the package is now about 4.4 MB to download. The MDZip VS Code extension uses it instead of its own copy of the tools. See "Use the tools in your own program" in the README.
+
 ## 0.4.0 (2026-12-09)
 
 - `mdz_create_archive` says how to open the new file: its result has `viewer`, with opening instructions that recommend [MDZip Studio](https://mdzip.org/studio) (free for Windows, macOS and Linux) and name other apps that open `.mdz` files, plus the same instructions as a plain-text block. The tool description asks agents to pass them on once to users who may not know MDZip. It's fixed text, so creating an archive still needs no network. ([#1](https://github.com/mdzip-project/mdzip-mcp/issues/1))

@@ -153,25 +153,50 @@ The renderer is [resvg](https://github.com/RazrFalcon/resvg) compiled to WebAsse
 
 `mdz_find_archives` skips hidden folders and `node_modules`, doesn't follow links, searches 6 levels deep by default, and returns at most 100 archives by default. Without `--root` it needs a `folder`.
 
+## Use the tools in your own program
+
+`@mdzip/mcp-server/tools` is the same tool set as a library, for a program that wants the tools without starting the stdio server (the MDZip VS Code extension uses it for its chat tools). Like the server, it's one file with its dependencies bundled, with TypeScript declarations.
+
+```js
+const { listTools, callTool, toToolErrorResult } = require('@mdzip/mcp-server/tools');
+
+const tools = listTools({ readOnly: false }); // definitions with readOnlyHint / destructiveHint
+let result;
+try {
+  result = await callTool('mdz_review_document', { archivePath: 'notes.mdz' }, { roots: [] });
+} catch (error) {
+  result = toToolErrorResult('mdz_review_document', error); // { isError: true, content: [...] }
+}
+```
+
+| Export | What it is |
+|---|---|
+| `listTools(options?)` | Every tool, `mdz_find_archives` first, with read/write hints; only the reading tools when `readOnly` |
+| `callTool(name, args, options?)` | Run a tool with the server's checks (roots, read-only, size limits). Throws `MdzToolError` when a call fails |
+| `toToolErrorResult(name, error)` | The error result the server returns for a failed call |
+| `isReadOnlyTool(name)` | Whether a tool only reads; unknown names count as writes |
+| `TOOL_DEFINITIONS`, `handleToolCall` | The archive tools alone, without `mdz_find_archives`, folder search or the checks |
+| `createMdzMcpServer(options?)` | The MCP server, to connect to any transport (`server.connect(transport)`) |
+| `resolveRoots(folders)`, `configureLimits(mb)`, `serverInstructions(roots, readOnly)` | What the stdio server does with `--root`, `--max-file-mb` and its instructions |
+| `version` | This package's version |
+
+`options` is `{ roots?: string[]; readOnly?: boolean }`, the same as `--root` and `--read-only`; both default to off. Pass `roots` through `resolveRoots` first. The declarations for `createMdzMcpServer` refer to `@modelcontextprotocol/sdk`'s types; install it to use them, or compile with `skipLibCheck`.
+
 ## Development
 
 ```sh
 npm install
 npm run typecheck
-npm test        # builds dist/mdzip-mcp-server.js, then runs the stdio smoke test and the mdzip-mcp-only tests
+npm test        # builds dist/mdzip-mcp-server.js and dist/tools.js, then runs the stdio smoke test and the mdzip-mcp-only tests
 ```
 
 A release goes to npm, to GitHub, to the [MCP Registry](https://registry.modelcontextprotocol.io) (from [server.json](server.json), published by a workflow when a GitHub release is published, after the version is on npm) , to the plugins in [plugin/](plugin/), and to the Claude Desktop extension (`mdzip.mcpb`, built and attached to the GitHub release by a workflow), and all of them carry the version: `package.json`, both `version` fields in `server.json`, the plugin manifests' `version`, the pinned package in `plugin/.mcp.json` and `plugin/mcp.json`, and `version` in `mcpb/manifest.json`. `npm test` fails until they agree.
 
 ### Code shared with mdzip-vscode
 
-mdzip-vscode 1.8.0 is to depend on this package and drop its copies, so new tools go only here: `mdz_edit_text`, `mdz_update_manifest`, `mdz_validate`, batch writes, content blocks, folder search and the viewer guidance exist only in mdzip-mcp, and aren't to be copied back.
+The tools live here. mdzip-vscode 1.8.0 depends on this package: its chat tools call `@mdzip/mcp-server/tools`, and the MCP server it registers is this package's `dist/mdzip-mcp-server.js`. A change to the tools is made only here and reaches the extension when it moves to the new version.
 
-`src/mdzToolHandlers.ts`, `src/mdzMcpServer.ts`, `tests/mcp-smoke.cjs` and `media/templates/embedded-agent-guide.md` are **copies** of the same files in mdzip-vscode, taken from commit `a9081c4` (files last changed in `da62294`). Until a later refactor makes the extension use this package, a fix to the tools has to be made in both repos. Lines that differ on purpose are marked `[mdzip-mcp]`. Code that exists only here sits in its own files (`src/cli.ts`, `src/roots.ts`, `src/discovery.ts`, `src/folderSearch.ts`, `src/limits.ts`, `src/atomicWrite.ts`, `src/imageContent.ts`, `src/serverTools.ts` and `tests/*.test.cjs`), and `mdzToolHandlers.ts` stays as close to the original as possible: `serverTools.ts` adds `mdz_find_archives`, `--root`, `--read-only` and the size limits around the copied handlers. The changes inside them: the four `fs.writeFile` calls that save an archive call `writeFileAtomic` instead, and `mdz_read_image` and `mdz_review_document` build their image blocks with `imageEntryContent` (SVG as source + PNG). mdzip-vscode still sends SVG, AVIF and ICO as image blocks the model can't view. To check for drift:
-
-```sh
-git -C ../mdzip-vscode diff a9081c4 origin/main -- src/mdzToolHandlers.ts src/mdzMcpServer.ts tests/mcp-smoke.cjs media/templates/embedded-agent-guide.md
-```
+`src/mdzToolHandlers.ts`, `src/mdzMcpServer.ts`, `tests/mcp-smoke.cjs` and `media/templates/embedded-agent-guide.md` started as copies of mdzip-vscode's files (commit `a9081c4`); lines marked `[mdzip-mcp]` are where they first differed. The AGENTS.md guide is still kept in both repos until it moves to `@mdzip/core-js`.
 
 See [docs/phase-0-inventory.md](docs/phase-0-inventory.md) for the plan.
 
