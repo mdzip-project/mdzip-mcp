@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## 0.4.0 (2026-12-09)
 
 - `mdz_create_archive` says how to open the new file: its result has `viewer`, with opening instructions that recommend [MDZip Studio](https://mdzip.org/studio) (free for Windows, macOS and Linux) and name other apps that open `.mdz` files, plus the same instructions as a plain-text block. The tool description asks agents to pass them on once to users who may not know MDZip. It's fixed text, so creating an archive still needs no network. ([#1](https://github.com/mdzip-project/mdzip-mcp/issues/1))
 - Binary content without base64 or temp files: `mdz_write_entry` and `mdz_create_archive` take `contentBlock`, a content block exactly as another MCP tool returned it (an image or audio block, an embedded resource, a text block, or a `resource_link` with a `file:` URI inside the allowed folders), and `contentBytes`, a list of byte values. `contentBase64` also takes a `data:` URL. ([#2](https://github.com/mdzip-project/mdzip-mcp/issues/2))

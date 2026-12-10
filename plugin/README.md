@@ -4,7 +4,7 @@ Lets Claude, Codex and ChatGPT read, search and edit MDZip (`.mdz`) documents. A
 
 ## What it runs
 
-The plugin adds one local MCP server, the [MDZip MCP server](https://github.com/mdzip-project/mdzip-mcp) (`@mdzip/mcp-server` on npm, Apache-2.0). The app starts it with `npx -y @mdzip/mcp-server@0.3.1`, so it needs [Node.js](https://nodejs.org) 20 or later. The first start downloads that exact version from the npm registry; after that, npx uses its cache.
+The plugin adds one local MCP server, the [MDZip MCP server](https://github.com/mdzip-project/mdzip-mcp) (`@mdzip/mcp-server` on npm, Apache-2.0). The app starts it with `npx -y @mdzip/mcp-server@0.4.0`, so it needs [Node.js](https://nodejs.org) 20 or later. The first start downloads that exact version from the npm registry; after that, npx uses its cache.
 
 The server runs on your computer over stdio. It reads and writes only the `.mdz` files the AI asks it to, with your user account's permissions. It doesn't send your files or anything else over the network, collects no data, and has no telemetry. The only network use is npx downloading the package.
 
