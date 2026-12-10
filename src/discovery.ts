@@ -9,7 +9,7 @@ import { checkPath } from './roots';
 export const FIND_ARCHIVES_TOOL = 'mdz_find_archives';
 
 const DEFAULT_MAX_RESULTS = 100;
-const DEFAULT_MAX_DEPTH = 6;
+export const DEFAULT_MAX_DEPTH = 6;
 /** Stops a search of a huge tree; the result says it was cut short. */
 const MAX_FOLDERS_VISITED = 10_000;
 const SKIPPED_FOLDERS = new Set(['node_modules']);
@@ -50,6 +50,27 @@ export async function findArchives(args: ToolArgs, roots: readonly string[]): Pr
   const maxResults = clamp(numberArg(args, 'maxResults') ?? DEFAULT_MAX_RESULTS, 1, 1000);
   const maxDepth = clamp(numberArg(args, 'maxDepth') ?? DEFAULT_MAX_DEPTH, 0, 20);
 
+  const folders = await resolveSearchFolders(folderArg, roots, FIND_ARCHIVES_TOOL);
+  const walk = await walkArchives(folders, { maxResults, maxDepth, nameContains });
+  const truncated = walk.stoppedBy !== undefined;
+
+  const result = {
+    searched: folders,
+    archives: walk.archives,
+    truncated,
+    ...(truncated
+      ? { hint: 'More archives may exist. Narrow the search with folder or nameContains, or raise maxResults.' }
+      : {}),
+    ...(walk.unreadableFolders ? { unreadableFolders: walk.unreadableFolders } : {}),
+  };
+  return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+}
+
+/**
+ * The folders to search: folder (checked against the roots), else every root. Without roots,
+ * folder is required. Each must be an existing folder. Shared with mdz_search_text (#4).
+ */
+export async function resolveSearchFolders(folderArg: string | undefined, roots: readonly string[], toolName: string): Promise<string[]> {
   let folders: string[];
   if (folderArg) {
     folders = [roots.length ? await checkPath(folderArg, 'folder', roots) : path.resolve(folderArg)];
@@ -59,7 +80,7 @@ export async function findArchives(args: ToolArgs, roots: readonly string[]): Pr
     throw new MdzToolError({
       code: 'MISSING_FOLDER',
       message: 'folder is required: this server has no folder limits, so there is no default place to search.',
-      nextAction: 'Retry mdz_find_archives with folder set to an absolute path, such as the user\'s documents or project folder.',
+      nextAction: `Retry ${toolName} with folder set to an absolute path, such as the user's documents or project folder.`,
     });
   }
 
@@ -69,22 +90,39 @@ export async function findArchives(args: ToolArgs, roots: readonly string[]): Pr
       throw new MdzToolError({
         code: 'FOLDER_NOT_FOUND',
         message: `No folder at ${folder}.`,
-        nextAction: 'Check the path and retry mdz_find_archives, or leave folder out to search every folder this server may use.',
+        nextAction: `Check the path and retry ${toolName}, or leave folder out to search every folder this server may use.`,
       });
     }
   }
+  return folders;
+}
 
+export type ArchiveWalk = {
+  archives: FoundArchive[];
+  /** Why the walk stopped before seeing every folder: too many archives, or too many folders. */
+  stoppedBy?: 'maxResults' | 'folderLimit';
+  foldersVisited: number;
+  unreadableFolders: number;
+};
+
+/**
+ * Finds .mdz files breadth-first, so if the walk is cut short the nearest archives are the
+ * ones returned. Skips hidden folders and node_modules, and doesn't follow links.
+ */
+export async function walkArchives(
+  folders: readonly string[],
+  options: { maxResults: number; maxDepth: number; nameContains?: string }
+): Promise<ArchiveWalk> {
   const archives: FoundArchive[] = [];
   let foldersVisited = 0;
   let unreadableFolders = 0;
-  let truncated = false;
+  let stoppedBy: ArchiveWalk['stoppedBy'];
 
-  // Breadth-first, so if the search is cut short the nearest archives are the ones returned.
   const queue: Array<{ dir: string; depth: number }> = folders.map((dir) => ({ dir, depth: 0 }));
   search: while (queue.length) {
     const { dir, depth } = queue.shift()!;
     if (foldersVisited >= MAX_FOLDERS_VISITED) {
-      truncated = true;
+      stoppedBy = 'folderLimit';
       break;
     }
     foldersVisited += 1;
@@ -99,7 +137,7 @@ export async function findArchives(args: ToolArgs, roots: readonly string[]): Pr
     for (const entry of entries) {
       // Links are skipped, so the search can't leave the folder or loop.
       if (entry.isDirectory()) {
-        if (depth < maxDepth && !entry.name.startsWith('.') && !SKIPPED_FOLDERS.has(entry.name)) {
+        if (depth < options.maxDepth && !entry.name.startsWith('.') && !SKIPPED_FOLDERS.has(entry.name)) {
           queue.push({ dir: path.join(dir, entry.name), depth: depth + 1 });
         }
         continue;
@@ -107,7 +145,7 @@ export async function findArchives(args: ToolArgs, roots: readonly string[]): Pr
       if (!entry.isFile() || path.extname(entry.name).toLowerCase() !== '.mdz') {
         continue;
       }
-      if (nameContains && !entry.name.toLowerCase().includes(nameContains)) {
+      if (options.nameContains && !entry.name.toLowerCase().includes(options.nameContains)) {
         continue;
       }
       const filePath = path.join(dir, entry.name);
@@ -115,31 +153,21 @@ export async function findArchives(args: ToolArgs, roots: readonly string[]): Pr
       if (!stat) {
         continue;
       }
-      if (archives.length >= maxResults) {
-        truncated = true;
+      if (archives.length >= options.maxResults) {
+        stoppedBy = 'maxResults';
         break search;
       }
       archives.push({ path: filePath, bytes: stat.size, modified: stat.mtime.toISOString() });
     }
   }
-
-  const result = {
-    searched: folders,
-    archives,
-    truncated,
-    ...(truncated
-      ? { hint: 'More archives may exist. Narrow the search with folder or nameContains, or raise maxResults.' }
-      : {}),
-    ...(unreadableFolders ? { unreadableFolders } : {}),
-  };
-  return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+  return { archives, stoppedBy, foldersVisited, unreadableFolders };
 }
 
-function numberArg(args: ToolArgs, key: string): number | undefined {
+export function numberArg(args: ToolArgs, key: string): number | undefined {
   const value = args?.[key];
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
 
-function clamp(value: number, min: number, max: number): number {
+export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, Math.floor(value)));
 }

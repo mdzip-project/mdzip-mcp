@@ -1,4 +1,5 @@
 import { promises as fs } from 'fs';
+import { fileURLToPath } from 'url';
 import type { ToolArgs } from './mdzToolHandlers';
 
 // mdzip-mcp only: size limits for one server process, which loads whole archives into memory.
@@ -59,10 +60,13 @@ export async function checkCallSizes(toolName: string, args: ToolArgs): Promise<
     await checkArchive(args.archivePath);
   }
   await checkContent(args, '');
-  if (Array.isArray(args.files)) {
-    for (const [index, item] of args.files.entries()) {
-      if (item && typeof item === 'object') {
-        await checkContent(item as Record<string, unknown>, `files[${index}].`);
+  for (const list of ['files', 'writes', 'edits']) {
+    const items = args[list];
+    if (Array.isArray(items)) {
+      for (const [index, item] of items.entries()) {
+        if (item && typeof item === 'object') {
+          await checkContent(item as Record<string, unknown>, `${list}[${index}].`);
+        }
       }
     }
   }
@@ -75,14 +79,49 @@ async function checkContent(record: Record<string, unknown>, prefix: string): Pr
   if (typeof record.contentBase64 === 'string') {
     checkInline(Buffer.byteLength(record.contentBase64, 'base64'), `${prefix}contentBase64`);
   }
+  if (typeof record.newText === 'string') {
+    checkInline(Buffer.byteLength(record.newText, 'utf8'), `${prefix}newText`);
+  }
+  if (Array.isArray(record.contentBytes)) {
+    checkInline(record.contentBytes.length, `${prefix}contentBytes`);
+  }
   if (typeof record.sourcePath === 'string' && record.sourcePath.trim()) {
-    const size = await fileSize(record.sourcePath);
-    if (size !== undefined && size > maxFileBytes) {
-      throw new LimitError(
-        `${prefix}sourcePath ${record.sourcePath} is ${formatBytes(size)}, over the ${formatBytes(maxFileBytes)} limit.`,
-        `Use a smaller file. ${RAISE_LIMIT}`
-      );
+    await checkSourceFile(record.sourcePath, `${prefix}sourcePath`);
+  }
+  const block = record.contentBlock && typeof record.contentBlock === 'object' ? (record.contentBlock as Record<string, unknown>) : undefined;
+  if (block) {
+    const resource = block.resource && typeof block.resource === 'object' ? (block.resource as Record<string, unknown>) : {};
+    for (const [value, label] of [[block.data, 'data'], [resource.blob, 'resource.blob']] as const) {
+      if (typeof value === 'string') {
+        checkInline(Buffer.byteLength(value, 'base64'), `${prefix}contentBlock.${label}`);
+      }
     }
+    for (const [value, label] of [[block.text, 'text'], [resource.text, 'resource.text']] as const) {
+      if (typeof value === 'string') {
+        checkInline(Buffer.byteLength(value, 'utf8'), `${prefix}contentBlock.${label}`);
+      }
+    }
+    if (block.type === 'resource_link' && typeof block.uri === 'string' && /^file:/i.test(block.uri)) {
+      let filePath: string | undefined;
+      try {
+        filePath = fileURLToPath(block.uri);
+      } catch {
+        filePath = undefined; // Not a usable file: URI; the handler reports it.
+      }
+      if (filePath) {
+        await checkSourceFile(filePath, `${prefix}contentBlock.uri`);
+      }
+    }
+  }
+}
+
+async function checkSourceFile(filePath: string, label: string): Promise<void> {
+  const size = await fileSize(filePath);
+  if (size !== undefined && size > maxFileBytes) {
+    throw new LimitError(
+      `${label} ${filePath} is ${formatBytes(size)}, over the ${formatBytes(maxFileBytes)} limit.`,
+      `Use a smaller file. ${RAISE_LIMIT}`
+    );
   }
 }
 
@@ -92,7 +131,8 @@ function checkInline(bytes: number, label: string): void {
   }
 }
 
-async function checkArchive(archivePath: string): Promise<void> {
+/** Throws LimitError if the archive file, or what it declares it unpacks to, is over the limit. */
+export async function checkArchive(archivePath: string): Promise<void> {
   const size = await fileSize(archivePath);
   if (size === undefined) {
     return; // Missing or not a file: the handler reports it.

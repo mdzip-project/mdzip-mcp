@@ -2,9 +2,10 @@ import { TOOL_DEFINITIONS, handleToolCall, MdzToolError, type ToolArgs, type Too
 import { FIND_ARCHIVES_DEFINITION, FIND_ARCHIVES_TOOL, findArchives } from './discovery';
 import { applyRoots } from './roots';
 import { LimitError, checkCallSizes } from './limits';
+import { isFolderSearch, searchFolder } from './folderSearch';
 
 // mdzip-mcp only: the tool set this server offers. It wraps the copied tool handlers
-// (mdzToolHandlers.ts) with mdz_find_archives, --root, --read-only and size limits.
+// (mdzToolHandlers.ts) with mdz_find_archives, folder search, --root, --read-only and size limits.
 
 export type ServerToolOptions = {
   roots: readonly string[];
@@ -22,6 +23,7 @@ const READ_TOOLS = new Set([
   'mdz_read_text',
   'mdz_read_image',
   'mdz_read_markdown_embedded_images',
+  'mdz_validate',
   FIND_ARCHIVES_TOOL,
 ]);
 
@@ -63,6 +65,9 @@ async function dispatch(name: string, args: ToolArgs, options: ServerToolOptions
   }
   if (name === FIND_ARCHIVES_TOOL) {
     return findArchives(args, options.roots);
+  }
+  if (name === 'mdz_search_text' && isFolderSearch(args)) {
+    return searchFolder(args, options.roots);
   }
   const resolved = await applyRoots(args, options.roots);
   await checkCallSizes(name, resolved);

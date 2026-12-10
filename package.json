@@ -35,7 +35,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "npm run build && node tests/mcp-smoke.cjs && node --test tests/atomic-write.test.cjs tests/discovery.test.cjs tests/images.test.cjs tests/limits.test.cjs tests/mcpb.test.cjs tests/plugin.test.cjs tests/readonly.test.cjs tests/roots.test.cjs",
+    "test": "npm run build && node tests/mcp-smoke.cjs && node --test tests/agent-tools.test.cjs tests/atomic-write.test.cjs tests/discovery.test.cjs tests/folder-search.test.cjs tests/images.test.cjs tests/limits.test.cjs tests/mcpb.test.cjs tests/plugin.test.cjs tests/readonly.test.cjs tests/roots.test.cjs",
     "prepublishOnly": "npm run typecheck && npm test",
     "build:mcpb": "npm run build && node scripts/build-mcpb.mjs"
   },
