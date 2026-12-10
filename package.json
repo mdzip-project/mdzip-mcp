@@ -58,7 +58,7 @@
   "devDependencies": {
     "@anthropic-ai/mcpb": "2.1.2",
     "@expo-google-fonts/noto-sans": "0.4.2",
-    "@mdzip/core-js": "^2.2.1",
+    "@mdzip/core-js": "^2.3.0",
     "@modelcontextprotocol/sdk": "^1.17.4",
     "@resvg/resvg-wasm": "2.6.2",
     "@types/node": "^20.19.39",

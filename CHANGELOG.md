@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- The AGENTS.md that `mdz_create_archive` adds now comes from `@mdzip/core-js` 2.3, the same guide MDZip's other apps use. Its note for humans says the MDZip MCP server added it; before, it said the MDZip VS Code extension had. When no MDZip MCP server is available, it points agents to https://mdzip.org/mcp instead of the VS Code extension's commands.
+
 ## 0.5.0 (2026-12-09)
 
 - The tools as a library: `require('@mdzip/mcp-server/tools')` gives `listTools`, `callTool` (with `roots` and `readOnly` options, as `--root` and `--read-only`), `toToolErrorResult`, `isReadOnlyTool`, `TOOL_DEFINITIONS`, `createMdzMcpServer` and what the stdio server sets up, with TypeScript declarations. It's bundled like the server (`dist/tools.js`), so it adds no dependencies; the package is now about 4.4 MB to download. The MDZip VS Code extension uses it instead of its own copy of the tools. See "Use the tools in your own program" in the README.

@@ -155,3 +155,13 @@ test('types resolve for TypeScript dependents', async () => {
     await fs.rm(dir, { recursive: true, force: true });
   }
 });
+
+test('mdz_create_archive adds the AGENTS.md guide from @mdzip/core-js, naming this server', async () => {
+  const archivePath = path.join(temp, 'guide.mdz');
+  await tools.callTool('mdz_create_archive', { archivePath, files: [{ path: 'index.md', content: '# Guide\n' }] });
+  const read = await tools.callTool('mdz_read_text', { archivePath, entryPath: 'AGENTS.md' });
+  const guide = read.content.map((block) => block.text).join('\n');
+  assert.match(guide, /\*\*Note for humans:\*\* The \[MDZip MCP server\]\(https:\/\/mdzip\.org\/mcp\) added this file/);
+  assert.match(guide, /npx -y @mdzip\/mcp-server/);
+  assert.doesNotMatch(guide, /VS Code extension|\{\{/);
+});
