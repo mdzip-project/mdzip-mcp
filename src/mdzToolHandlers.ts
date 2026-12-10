@@ -2,8 +2,7 @@ import { promises as fs } from 'fs';
 import * as path from 'path';
 import { createHash } from 'crypto';
 import { fileURLToPath } from 'url';
-import { MdzArchiveCore, MdzPackagerCore, MDZ_IMAGE_MIME_TYPES, samePath, type MdzPackInputFile } from '@mdzip/core-js';
-import agentsGuideText from '../media/templates/embedded-agent-guide.md';
+import { MdzArchiveCore, MdzPackagerCore, MDZ_IMAGE_MIME_TYPES, agentsGuideMarkdown, samePath, type MdzPackInputFile } from '@mdzip/core-js';
 // [mdzip-mcp] Archives are written atomically (temp file + rename); mdzip-vscode uses fs.writeFile.
 import { writeFileAtomic } from './atomicWrite';
 import { imageEntryContent } from './imageContent'; // [mdzip-mcp]
@@ -1430,12 +1429,15 @@ function firstHeading(markdown: string): string | undefined {
 }
 
 /**
- * The standard AGENTS.md (media/templates), inlined into the bundle at build time
- * so the server doesn't depend on files beside it.
- * [mdzip-mcp] Differs from mdzip-vscode, which reads the file from disk.
+ * The standard AGENTS.md, from @mdzip/core-js, naming this server as what added it.
+ * [mdzip-mcp] Differs from mdzip-vscode, which names the extension.
  */
 async function readAgentsGuide(): Promise<string | null> {
-  return agentsGuideText || null;
+  return agentsGuideMarkdown({
+    addedBy: 'The [MDZip MCP server](https://mdzip.org/mcp) added this file when an AI agent created this archive',
+    mcpSetupHint:
+      'To set one up, see https://mdzip.org/mcp: the standalone server runs with `npx -y @mdzip/mcp-server` and has plugins for Claude, Codex, Gemini CLI and others.',
+  });
 }
 
 function listMarkdownPaths(archive: MdzArchiveCore): string[] {

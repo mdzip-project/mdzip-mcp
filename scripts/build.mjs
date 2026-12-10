@@ -15,7 +15,7 @@ const shared = {
   platform: 'node',
   target: 'node20',
   // .wasm (the resvg SVG renderer) and .ttf (its font) are inlined as bytes.
-  loader: { '.md': 'text', '.wasm': 'binary', '.ttf': 'binary' },
+  loader: { '.wasm': 'binary', '.ttf': 'binary' },
   metafile: true,
   logLevel: 'info',
 };

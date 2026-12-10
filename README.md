@@ -196,7 +196,7 @@ A release goes to npm, to GitHub, to the [MCP Registry](https://registry.modelco
 
 The tools live here. mdzip-vscode 1.8.0 depends on this package: its chat tools call `@mdzip/mcp-server/tools`, and the MCP server it registers is this package's `dist/mdzip-mcp-server.js`. A change to the tools is made only here and reaches the extension when it moves to the new version.
 
-`src/mdzToolHandlers.ts`, `src/mdzMcpServer.ts`, `tests/mcp-smoke.cjs` and `media/templates/embedded-agent-guide.md` started as copies of mdzip-vscode's files (commit `a9081c4`); lines marked `[mdzip-mcp]` are where they first differed. The AGENTS.md guide is still kept in both repos until it moves to `@mdzip/core-js`.
+`src/mdzToolHandlers.ts`, `src/mdzMcpServer.ts` and `tests/mcp-smoke.cjs` started as copies of mdzip-vscode's files (commit `a9081c4`); lines marked `[mdzip-mcp]` are where they first differed. The AGENTS.md guide that `mdz_create_archive` adds comes from `@mdzip/core-js` (`agentsGuideMarkdown()`).
 
 See [docs/phase-0-inventory.md](docs/phase-0-inventory.md) for the plan.
 
