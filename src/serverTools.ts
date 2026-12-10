@@ -8,9 +8,18 @@ import { isFolderSearch, searchFolder } from './folderSearch';
 // (mdzToolHandlers.ts) with mdz_find_archives, folder search, --root, --read-only and size limits.
 
 export type ServerToolOptions = {
+  /** Folders every disk path must be inside (--root). Empty: any path, relative to the working folder. */
   roots: readonly string[];
+  /** Offer and allow only the tools that read (--read-only). */
   readOnly: boolean;
 };
+
+/** Options as callers pass them: both default to off. */
+export type ToolOptions = Partial<ServerToolOptions>;
+
+function withDefaults(options: ToolOptions): ServerToolOptions {
+  return { roots: options.roots ?? [], readOnly: options.readOnly ?? false };
+}
 
 /**
  * Tools that only read. Anything not listed counts as a write, so a tool added to the
@@ -27,11 +36,18 @@ const READ_TOOLS = new Set([
   FIND_ARCHIVES_TOOL,
 ]);
 
-type AnnotatedTool = ToolDefinition & {
+/** Whether a tool only reads. Unknown names count as writes. */
+export function isReadOnlyTool(name: string): boolean {
+  return READ_TOOLS.has(name);
+}
+
+export type AnnotatedTool = ToolDefinition & {
   annotations: { readOnlyHint: boolean; destructiveHint?: boolean; openWorldHint: boolean };
 };
 
-export function listTools(options: ServerToolOptions): AnnotatedTool[] {
+/** Every tool this server offers (mdz_find_archives first), with read/write hints; only reads when readOnly. */
+export function listTools(toolOptions: ToolOptions = {}): AnnotatedTool[] {
+  const options = withDefaults(toolOptions);
   return [FIND_ARCHIVES_DEFINITION, ...TOOL_DEFINITIONS]
     .filter((tool) => !options.readOnly || READ_TOOLS.has(tool.name))
     .map((tool) => ({
@@ -43,7 +59,12 @@ export function listTools(options: ServerToolOptions): AnnotatedTool[] {
     }));
 }
 
-export async function callTool(name: string, args: ToolArgs, options: ServerToolOptions): Promise<ToolResult> {
+/**
+ * Runs a tool with the server's checks: --read-only, --root and the size limits.
+ * Throws MdzToolError for a failed call; toToolErrorResult turns it into the result to return.
+ */
+export async function callTool(name: string, args: ToolArgs, toolOptions: ToolOptions = {}): Promise<ToolResult> {
+  const options = withDefaults(toolOptions);
   try {
     return await dispatch(name, args, options);
   } catch (error) {
