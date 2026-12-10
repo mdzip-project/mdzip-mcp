@@ -1,7 +1,7 @@
 {
   "name": "mdzip",
   "displayName": "MDZip",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Read, search and edit MDZip (.mdz) documents: Markdown plus its images in one file. Runs the MDZip MCP server locally.",
   "logo": "assets/logo.png",
   "author": {

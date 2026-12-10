@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## 0.5.1 (2026-12-09)
 
 - The AGENTS.md that `mdz_create_archive` adds now comes from `@mdzip/core-js` 2.3, the same guide MDZip's other apps use. Its note for humans says the MDZip MCP server added it; before, it said the MDZip VS Code extension had. When no MDZip MCP server is available, it points agents to https://mdzip.org/mcp instead of the VS Code extension's commands.
 
